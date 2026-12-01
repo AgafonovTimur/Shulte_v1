@@ -114,10 +114,23 @@
     --flash-correct-opacity: 50%;     /* <-- прозрачность плашки при верном ответе */
     --flash-wrong-color: #ffcccc;     /* <-- цвет плашки при неверном ответе */
     --flash-wrong-opacity: 50%;       /* <-- прозрачность плашки при неверном ответе */
+
+    --improve-diff-color: #ffcccc;    /* <-- цвет разницы при улучшении рекорда */
+    --improve-diff-opacity: 75%;      /* <-- прозрачность этой разницы */
   }
 
 
   * { box-sizing: border-box; }
+
+  /* Текст нигде в приложении не выделяется */
+  body, body *:not(input):not(textarea) {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Рамка фокуса на кнопках и значках "i" отключена */
+  button:focus-visible,
+  .level-info-icon:focus-visible { outline: none; }
 
   html, body {
     margin: 0;
@@ -520,6 +533,40 @@
     visibility: visible;
   }
 
+  /* ---------- УЛУЧШЕНИЕ РЕКОРДА: две строки под плиткой после выхода в меню ----------
+     .tile-improve-anchor имеет нулевую высоту, а сами строки лежат поверх
+     (position: absolute), поэтому плитки не сдвигаются. */
+  .tile-improve-anchor {
+    position: relative;
+    width: 100%;
+    height: 0;
+  }
+
+  .tile-improve {
+    display: none;
+    position: absolute;
+    top: var(--records-gap);             /* <-- там же, где строка рекорда */
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    white-space: nowrap;
+    font-family: 'PT Sans', sans-serif;
+    font-weight: 700;
+    font-size: var(--records-font-size);
+    color: var(--records-color);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+
+  .tile-improve.show {
+    display: block;
+  }
+
+  .tile-improve-diff {
+    /* цвет и прозрачность задаются отдельно для каждой темы */
+    color: color-mix(in srgb, var(--improve-diff-color) var(--improve-diff-opacity), transparent);
+  }
+
   /* ---------- МОБИЛЬНАЯ ВЕРСИЯ ----------
      Класс "is-mobile" вешается на <body> из JS (см. isMobileDevice() в <script>) —
      ТОЛЬКО на реальных телефонах/планшетах (по navigator.userAgent и грубому
@@ -612,6 +659,12 @@
   body.is-mobile .tile-record {
     font-size: 16px;
     margin-top: 6px;
+  }
+
+  body.is-mobile .tile-improve {
+    top: 6px;
+    font-size: 12px;                   /* <-- меньше, чтобы две строки уместились между плитками */
+    line-height: 1.15;
   }
 
   /* ---------- GAME ---------- */
@@ -1365,6 +1418,7 @@
       currentLevel = level;
       try { localStorage.setItem('schulte-current-level', currentLevelId); } catch (e) {}
       updateActiveLevelButton();
+      clearImprovement(); // переключение уровня убирает показ улучшения
       showMenu();
     });
 
@@ -1417,6 +1471,8 @@
         // <-- цвет/яркость плашки НЕВЕРНОГО ответа для этой темы
         '--flash-wrong-color': '#ffcccc',
         '--flash-wrong-opacity': '50%',
+        '--improve-diff-color': '#ffcccc',
+        '--improve-diff-opacity': '75%',
       },
     },
     black: {
@@ -1436,6 +1492,8 @@
         '--flash-wrong-color': '#ffcccc',
         // <-- ПРОЗРАЧНОСТЬ красного ТОЛЬКО для чёрной темы (0%-100%).
         '--flash-wrong-opacity': '37%',
+        '--improve-diff-color': '#ffcccc',
+        '--improve-diff-opacity': '77%',
       },
     },
     white: {
@@ -1451,6 +1509,8 @@
         // <-- цвет/яркость плашки НЕВЕРНОГО ответа для этой темы
         '--flash-wrong-color': '#ffcccc',
         '--flash-wrong-opacity': '50%',
+        '--improve-diff-color': '#e5484d',
+        '--improve-diff-opacity': '100%',
       },
     },
   };
@@ -1870,6 +1930,7 @@
   // Строка рекорда (.tile-record) обычно скрыта (visibility: hidden) и
   // становится видимой только пока зажата клавиша R/К — см. updateRecordsVisibility().
   const tileRecordEls = {};
+  const tileImproveEls = {};
   sizes.forEach(n => {
     const wrap = document.createElement('div');
     wrap.className = 'menu-cell';
@@ -1883,12 +1944,50 @@
     rec.className = 'tile-record';
     rec.textContent = '00:00:00';
 
+    const improveAnchor = document.createElement('div');
+    improveAnchor.className = 'tile-improve-anchor';
+    const improve = document.createElement('div');
+    improve.className = 'tile-improve';
+    const improveTimes = document.createElement('div');
+    const improveDiff = document.createElement('div');
+    improveDiff.className = 'tile-improve-diff';
+    improve.appendChild(improveTimes);
+    improve.appendChild(improveDiff);
+    improveAnchor.appendChild(improve);
+
     wrap.appendChild(btn);
+    wrap.appendChild(improveAnchor);
     wrap.appendChild(rec);
     menuGrid.appendChild(wrap);
 
     tileRecordEls[n] = rec;
+    tileImproveEls[n] = { box: improve, times: improveTimes, diff: improveDiff };
   });
+
+  // ---------- УЛУЧШЕНИЕ РЕКОРДА (только в памяти страницы, нигде не сохраняется) ----------
+  // recordOnEntry — рекорд таблицы в момент входа в неё. При выходе в меню
+  // сравниваем с ним: сколько бы раз рекорд ни улучшался за это время,
+  // показывается разница «рекорд при входе − последний рекорд».
+  let recordOnEntry = null;
+  let shownImprovementSize = 0;
+
+  function showImprovement(n, oldMs, newMs) {
+    const oldWhole = Math.floor(oldMs);
+    const newWhole = Math.floor(newMs);
+    if (newWhole >= oldWhole) return;
+    clearImprovement();
+    const el = tileImproveEls[n];
+    el.times.textContent = `${formatTime(oldWhole)} - ${formatTime(newWhole)}`;
+    el.diff.textContent = '- ' + formatTime(oldWhole - newWhole);
+    el.box.classList.add('show');
+    shownImprovementSize = n;
+  }
+
+  function clearImprovement() {
+    if (!shownImprovementSize) return;
+    tileImproveEls[shownImprovementSize].box.classList.remove('show');
+    shownImprovementSize = 0;
+  }
 
   let currentSize = 0;
   let currentTarget = 1;
@@ -1992,10 +2091,18 @@
     if (!confirm(`Сбросить рекорд таблицы ${n}x${n} уровня "${currentLevel.name}"?`)) return;
     try { localStorage.removeItem(bestKey(n)); } catch (e) {}
     delete bestMemory[bestKey(n)];
+    if (n === currentSize) recordOnEntry = null;
+    if (n === shownImprovementSize) clearImprovement();
     if (recordsOn) refreshTileRecords();
   }
 
   function showMenu() {
+    // Выход из таблицы в меню: показываем улучшение рекорда, если оно было.
+    if (inGame && recordOnEntry !== null) {
+      const best = loadBest(currentSize);
+      if (best !== null) showImprovement(currentSize, recordOnEntry, best);
+    }
+    recordOnEntry = null;
     inGame = false;
     resetMidiSelection();   // <-- выход в меню: сбрасываем недовыбранную ячейку, линейка остаётся
     gameScreen.style.display = 'none';
@@ -2064,6 +2171,8 @@
   }
 
   function startGame(n) {
+    clearImprovement();              // вход в таблицу убирает показ улучшения
+    recordOnEntry = loadBest(n);     // с этим значением сравним при выходе в меню
     currentSize = n;
     inGame = true;
     midiSelectedCell = 0;                                  // <-- вход на уровень: недовыбранная ячейка сбрасывается
@@ -2909,6 +3018,11 @@
     }
   });
 
+  // ---------- Tab отключён и в меню, и на уровне: фокус никуда не перескакивает ----------
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') e.preventDefault();
+  }, true);
+
   // ---------- клавиатура ----------
   document.addEventListener('keydown', (e) => {
     // Shift+2..Shift+9, Shift+0 — сброс рекорда ОДНОЙ таблицы (2х2..9х9, 10х10)
@@ -2921,6 +3035,7 @@
 
     if (e.code === 'KeyR' && !inGame) { // R (англ.) / К (рус.) — показать рекорды под плитками, пока зажата. Работает ТОЛЬКО в меню; на уровне эта же клавиша жмёт клетку (см. блок горячих клавиш таблицы выше).
       e.preventDefault();
+      clearImprovement(); // R убирает показ улучшения, дальше виден уже новый рекорд
       if (!recordsOn) {
         recordsOn = true;
         updateRecordsVisibility();
