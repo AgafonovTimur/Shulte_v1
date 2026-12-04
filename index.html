@@ -242,45 +242,84 @@
      3 кнопки в ряд под столбиком уровней. Каждая кнопка — маленький
      квадрат-превью цвета фона темы + подпись снизу. Активная тема
      подсвечена рамкой (--level-btn-active-color). */
+  /* выбор темы: подпись "тема" + выпадающий список */
+  /* "Тема" и строка со штрафом стоят в одном блоке: левый край и правый край у них общие */
+  #settings-block {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;                          /* <-- расстояние между строкой "Тема" и строкой со штрафом */
+    width: max-content;
+    margin: 0 auto;
+  }
   .theme-row {
     display: flex;
     flex-direction: row;
-    gap: 40px;
-  }
-
-  .theme-btn {
-    display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 6px;
-    background: none;
-    border: none;
-    cursor: pointer;
+    justify-content: flex-start;
+    gap: 10px;                          /* <-- расстояние между подписью "Тема" и списком */
     font-family: 'PT Sans', sans-serif;
-    padding: 0;
-  }
-
-  .theme-swatch {
-    width: 40px;
-    height: 40px;
-    border-radius: 8px;
-    border: 2px solid transparent;
-    box-shadow: 0 3px 0 var(--shadow-color);
-  }
-
-  .theme-btn.active .theme-swatch {
-    border-color: var(--level-btn-active-color);
-  }
-
-  .theme-btn-label {
     font-size: 15px;
     font-weight: 700;
     color: var(--tile-text);
-    white-space: nowrap;
   }
+  .theme-row .theme-select { display: block; font-size: 15px; flex: none; margin-left: auto; box-sizing: border-box; }   /* ширина по длине названия; прижат к правому краю строки */
 
-  .theme-btn.active .theme-btn-label {
-    color: var(--level-btn-active-color);
+  /* ---------- ШТРАФ ЗА ОШИБКУ: галка + поле (секунды) ---------- */
+  .penalty-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;                          /* <-- расстояние между галкой и полем */
+    font-family: 'PT Sans', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--tile-text);
+  }
+  .penalty-text { white-space: nowrap; }
+  .penalty-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .penalty-check input {
+    -webkit-appearance: none;
+    appearance: none;
+    position: relative;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    border: none;
+    border-radius: 6px;
+    background: var(--tile);            /* не нажатая галка — в цвет плиток темы */
+    box-shadow: 0 2px 0 var(--shadow-color);
+    cursor: pointer;
+  }
+  /* при наведении и нажатии цвета не меняются; в нажатом состоянии просто появляется "галочка" */
+  .penalty-check input:checked::after {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 2px;
+    width: 5px;
+    height: 10px;
+    border: solid var(--tile-text);
+    border-width: 0 3px 3px 0;
+    transform: rotate(45deg);
+  }
+  .penalty-check input:focus, .penalty-check input:focus-visible { outline: none; }
+  #penalty-input {
+    width: 64px;                        /* <-- ширина поля */
+    margin: -6px 0;                     /* поле не раздувает высоту строки: расстояние считается по надписи */
+    box-sizing: border-box;
+    padding: 6px 8px;
+    border: none;
+    border-radius: 8px;
+    background: var(--tile);
+    color: var(--tile-text);
+    font-family: 'PT Sans', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    text-align: center;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
   }
 
   /* ---------- ПАНЕЛЬ MIDI (кнопка подключения + выбор входа) ----------
@@ -328,6 +367,7 @@
     border-radius: 8px;
     font-family: 'PT Sans', sans-serif;
     font-size: 14px;          /* <-- размер шрифта в списке MIDI-входов */
+    font-weight: 700;         /* тот же шрифт, что в открытом списке */
     padding: 6px 8px;
     max-width: 220px;         /* <-- ширина списка MIDI-входов */
     cursor: pointer;
@@ -345,7 +385,8 @@
     font-size: 15px;          /* <-- размер шрифта списка профилей */
   }
 
-  body.midi-menu #midi-settings-btn { display: none; }   /* внутри меню миди кнопка не нужна */
+  /* внутри меню миди нет выбора темы, галки штрафа, кнопки "подключить миди", выбора профиля и кнопки "настроить" — они только в главном меню */
+  body.midi-menu #settings-block, body.midi-menu #midi-panel { display: none; }
   .midi-learn-btn {
     background: var(--tile);
     color: var(--tile-text);
@@ -381,6 +422,7 @@
   /* ---------- МЕНЮ МИДИ: стоит на месте кнопок уровней ----------
      Внутри: порт, 4 профиля, кнопки линеек и ячеек, "готово". */
   #midi-profile-menu {
+    --midi-icon-shift: 30px;            /* <-- ширина значка "i" с отступом: на столько "готово" и выбор устройства сдвигаются, чтобы стоять ровно под кнопками профилей */
     display: none;
     flex-direction: column;
     align-items: center;
@@ -410,7 +452,9 @@
   }
 
   /* порт: список входов переезжает сюда, пока открыто меню */
-  #midi-menu-port { display: flex; justify-content: center; width: 100%; }
+  /* "готово" и выбор устройства выравниваются по кнопкам профилей, а не по колонке вместе со значками "i" */
+  #midi-menu-done-btn { margin-right: var(--midi-icon-shift); }
+  #midi-menu-port { display: flex; justify-content: center; width: 100%; box-sizing: border-box; padding-right: var(--midi-icon-shift); }
   #midi-menu-port .midi-select { max-width: 100%; }
 
   /* профили: столбиком, как кнопки уровней */
@@ -454,41 +498,9 @@
     background: color-mix(in srgb, var(--tile-text) 55%, var(--tile));
     border-radius: 8px;
   }
-  .midi-select-item { padding: 7px 12px; cursor: pointer; white-space: nowrap; }
+  .midi-select-item { padding: 6px 8px; cursor: pointer; white-space: nowrap; }
   .midi-select-item:hover { background: color-mix(in srgb, var(--tile-text) 18%, var(--tile)); }
-  .midi-select-item.current { color: var(--level-btn-active-color); }
-
-  /* ---------- ОКНО ОТЛАДКИ (F9 или кнопка "отладка"): MIDI-сообщения, перо, фокус окна ---------- */
-  #dbg-win {
-    display: none;
-    position: fixed;
-    right: 10px;
-    bottom: 10px;
-    width: 760px;                       /* <-- ширина окна отладки */
-    max-width: calc(100vw - 20px);
-    height: 80vh;                       /* <-- высота окна отладки (фиксированная) */
-    flex-direction: column;
-    background: #111;
-    color: #ddd;
-    border: 1px solid #555;
-    border-radius: 8px;
-    font-family: Consolas, 'Courier New', monospace;
-    font-size: 12px;
-    z-index: 7000;
-    overflow: hidden;
-  }
-  #dbg-win.show { display: flex; }
-  #dbg-head { flex: none; display: flex; gap: 8px; align-items: center; padding: 6px 8px; background: #222; }
-  #dbg-head b { flex: 1; }
-  #dbg-head button { font-size: 12px; padding: 2px 8px; cursor: pointer; }
-  #dbg-state { flex: none; padding: 6px 8px; border-bottom: 1px solid #444; color: #9cf; white-space: pre-wrap; }
-  #dbg-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 8px; user-select: text !important; -webkit-user-select: text !important; }
-  #dbg-body div { white-space: pre-wrap; padding: 1px 0; }
-  #dbg-body .k-midi { color: #ffd479; }
-  #dbg-body .k-slot { color: #8fe28f; }
-  #dbg-body .k-game { color: #ff9ecf; }
-  #dbg-body .k-pen { color: #9cf; }
-  #dbg-body .k-win { color: #ff8a8a; }
+  .midi-select-item.current { background: color-mix(in srgb, var(--tile-text) 12%, var(--tile)); }   /* выбранный пункт: только лёгкая подложка, цвет текста тот же */
 
   /* окно с картинкой при наведении на "i" профиля: по центру экрана */
   #midi-info-popup {
@@ -829,14 +841,8 @@
     justify-content: center;
   }
 
-  body.is-mobile .theme-swatch {
-    width: 22px;
-    height: 22px;
-  }
-
-  body.is-mobile .theme-btn-label {
-    font-size: 9px;
-  }
+  body.is-mobile .theme-row { font-size: 11px; }
+  body.is-mobile .theme-row .theme-select { font-size: 11px; }
 
   body.is-mobile .level-tile {
     min-width: 30px;                   /* <-- было --level-btn-size: 60px, тут вдвое меньше */
@@ -1309,7 +1315,6 @@
     <div class="level-panel" id="level-panel">
       <div class="level-grid" id="level-grid"></div>
       <div id="midi-profile-menu">
-        <div id="midi-menu-port"></div>
         <div class="midi-profile-row">
           <div class="level-item"><button class="level-tile" data-midi-profile="p1">миди клавиатура 1</button><span class="level-info-icon" data-midi-info="p1">i</span></div>
           <div class="level-item"><button class="level-tile" data-midi-profile="p2">миди клавиатура 2</button><span class="level-info-icon" data-midi-info="p2">i</span></div>
@@ -1317,8 +1322,16 @@
           <div class="level-item"><button class="level-tile" data-midi-profile="p4">миди 4</button><span class="level-info-icon" data-midi-info="p4">i</span></div>
         </div>
         <button class="midi-connect-btn" id="midi-menu-done-btn">готово</button>
+        <div id="midi-menu-port"></div>
       </div>
+      <div id="settings-block">
       <div class="theme-row" id="theme-row"></div>
+      <div class="penalty-row" id="penalty-row">
+        <label class="penalty-check"><input type="checkbox" id="penalty-check"><span>добавить</span></label>
+        <input type="text" inputmode="decimal" id="penalty-input" value="0.1" title="секунды (0.1 = 100 мс)" autocomplete="off">
+        <span class="penalty-text">сек. за каждую ошибку</span>
+      </div>
+      </div>
       <div class="midi-panel" id="midi-panel">
         <div class="midi-row">
           <button class="midi-connect-btn" id="midi-connect-btn">подключить миди</button>
@@ -1372,17 +1385,6 @@
   <div id="peek-overlay"></div>
 
   <div id="eye-overlay"></div>
-
-  <div id="dbg-win">
-    <div id="dbg-head">
-      <b>Отладка</b>
-      <button id="dbg-clear">очистить</button>
-      <button id="dbg-copy">копировать</button>
-      <button id="dbg-close">закрыть</button>
-    </div>
-    <div id="dbg-state"></div>
-    <div id="dbg-body"></div>
-  </div>
 
   <div id="midi-info-popup">
     <div id="midi-info-title"></div>
@@ -1802,32 +1804,24 @@
     updateActiveThemeButton();
   }
 
+  // Выбор темы: подпись + выпадающий список (сам список рисуется общим кодом выпадашек ниже)
   const themeRow = document.getElementById('theme-row');
-  const themeButtonEls = {};
+  const themeLabel = document.createElement('span');
+  themeLabel.textContent = 'Тема оформления';
+  const themeSelect = document.createElement('select');
+  themeSelect.className = 'midi-select theme-select';
+  themeSelect.id = 'theme-select';
   Object.keys(THEMES).forEach(name => {
-    const btn = document.createElement('button');
-    btn.className = 'theme-btn';
-
-    const swatch = document.createElement('div');
-    swatch.className = 'theme-swatch';
-    swatch.style.background = THEMES[name].vars['--bg'];
-
-    const label = document.createElement('div');
-    label.className = 'theme-btn-label';
-    label.textContent = THEMES[name].label;
-
-    btn.appendChild(swatch);
-    btn.appendChild(label);
-    btn.addEventListener('click', () => applyTheme(name));
-
-    themeRow.appendChild(btn);
-    themeButtonEls[name] = btn;
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = THEMES[name].label;
+    themeSelect.appendChild(opt);
   });
+  themeSelect.addEventListener('change', () => applyTheme(themeSelect.value));
+  themeRow.append(themeLabel, themeSelect);
 
   function updateActiveThemeButton() {
-    Object.keys(THEMES).forEach(name => {
-      themeButtonEls[name].classList.toggle('active', name === currentTheme);
-    });
+    themeSelect.value = currentTheme;
   }
 
   applyTheme(currentTheme);
@@ -2258,6 +2252,11 @@
       });
       midiSelectPopup.appendChild(item);
     });
+    // шрифт открытого списка — тот же, что у закрытого
+    const cs = getComputedStyle(sel);
+    midiSelectPopup.style.fontFamily = cs.fontFamily;
+    midiSelectPopup.style.fontSize = cs.fontSize;
+    midiSelectPopup.style.fontWeight = cs.fontWeight;
     midiSelectPopup.classList.add('show');
     const r = sel.getBoundingClientRect();
     midiSelectPopup.style.minWidth = r.width + 'px';
@@ -2268,7 +2267,7 @@
     midiSelectPopupFor = sel;
   }
 
-  [midiInputSelect, midiProfileSelect].forEach(sel => {
+  [midiInputSelect, midiProfileSelect, themeSelect].forEach(sel => {
     sel.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault();   // системный список не открываем
@@ -2407,91 +2406,6 @@
   });
   midiSettingsBtn.addEventListener('click', () => openMidiMenu());
 
-  // ---------- ОТЛАДКА: журнал событий (открывается по F9 или кнопке "отладка") ----------
-  const dbgLines = [];
-  let dbgOpen = false;
-  let dbgDirty = false;
-  const dbgWin = document.getElementById('dbg-win');
-  const dbgBody = document.getElementById('dbg-body');
-  const dbgStateEl = document.getElementById('dbg-state');
-
-  // key — одинаковые подряд идущие записи (поток CC / Pitch Bend / перемещение пера)
-  // сворачиваются в одну строку со счётчиком, чтобы журнал не заливало
-  function dbg(kind, text, key) {
-    const t = (performance.now() / 1000).toFixed(2);
-    const top = dbgLines[0];
-    if (key && top && top.key === key) {
-      top.count++;
-      top.text = text;
-      top.t = t;
-    } else {
-      dbgLines.unshift({ kind, text, key, t, count: 1 });
-      if (dbgLines.length > 80) dbgLines.pop();
-    }
-    if (dbgOpen && !dbgDirty) {
-      dbgDirty = true;
-      requestAnimationFrame(renderDbg);
-    }
-  }
-
-  function dbgStateText() {
-    const map = midiMaps[midiProfileId];
-    const fmt = list => list.map(c => c ? c.split(':').slice(0, 1).concat(c.split(':').slice(2)).join(':') : '-').join(' ');
-    return 'окно в фокусе: ' + document.hasFocus() + ' | в игре: ' + inGame + ' | таблица: ' + (inGame ? currentSize : '-') +
-      ' | финиш: ' + finished + '\n' +
-      'профиль: ' + midiProfileId + ' | линейка выбрана: ' + midiSelectedRow + ' | ячейка выбрана: ' + midiSelectedCell + '\n' +
-      (isGridProfile(midiProfileId)
-        ? 'сетка ' + currentSize + 'x' + currentSize + ': ' + fmt(map.grids[currentSize] || []) + '\n'
-        : 'сверху вниз: ' + fmt(map.rows) + '\nслева направо: ' + fmt(map.cells) + '\n') +
-      'жест пера: ' + (activePenGesture ? 'идёт (id ' + activePenGesture.pointerId + ')' : 'нет') +
-      ' | последнее касание: ' + (lastHandledGamePointer ? lastHandledGamePointer.pointerType + ' id ' + lastHandledGamePointer.pointerId : 'нет');
-  }
-
-  function renderDbg() {
-    dbgDirty = false;
-    if (!dbgOpen) return;
-    dbgStateEl.textContent = dbgStateText();
-    dbgBody.innerHTML = '';
-    dbgLines.forEach(l => {
-      const row = document.createElement('div');
-      row.className = 'k-' + l.kind;
-      row.textContent = l.t + '  ' + l.text + (l.count > 1 ? '  ×' + l.count : '');
-      dbgBody.appendChild(row);
-    });
-  }
-
-  function toggleDbg(force) {
-    dbgOpen = force === undefined ? !dbgOpen : force;
-    dbgWin.classList.toggle('show', dbgOpen);
-    if (dbgOpen) renderDbg();
-  }
-  document.getElementById('dbg-close').addEventListener('click', () => toggleDbg(false));
-  document.getElementById('dbg-clear').addEventListener('click', () => { dbgLines.length = 0; renderDbg(); });
-  document.getElementById('dbg-copy').addEventListener('click', () => {
-    const text = dbgStateText() + '\n\n' + dbgLines.slice().reverse().map(l =>
-      l.t + '  ' + l.text + (l.count > 1 ? '  x' + l.count : '')).join('\n');
-    const fallback = () => {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand('copy'); } catch (e) {}
-      ta.remove();
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(fallback);
-    else fallback();
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.code === 'F9') { e.preventDefault(); toggleDbg(); }
-  });
-  setInterval(() => { if (dbgOpen) renderDbg(); }, 500);   // состояние в шапке обновляется само
-
-  function dbgMidiRaw(command, ch, a, b) {
-    if (command === 0x90) dbg('midi', 'нота ' + (b > 0 ? 'нажата' : 'отпущена') + ' канал ' + ch + ' №' + a + ' velocity ' + b);
-    else if (command === 0xb0) dbg('midi', 'CC канал ' + ch + ' №' + a + ' = ' + b, 'cc' + ch + ':' + a);
-    else if (command === 0xe0) dbg('midi', 'Pitch Bend канал ' + ch + ' = ' + b + ' (старшие 7 бит; центр = 64)', 'pb' + ch);
-  }
-
   function onMidiMessage(e) {
     const data = e.data;
     if (!data || data.length < 3) return;
@@ -2502,13 +2416,12 @@
     const isPb = command === 0xe0;   // Pitch Bend: data[2] — старшие 7 бит, центр = 64
     if (command !== 0x90 && !isCc && !isPb) return;
     const ch = (data[0] & 0x0f) + 1;
-    dbgMidiRaw(command, ch, note, velocity);
 
     // Назначение кнопки: значение 0 (отпускание) не принимаем
     if (midiMapLearn) {
       if (isPb) {
         // колесо возвращается через середину — малые отклонения не берём
-        if (Math.abs(velocity - 64) < 8) { dbg('slot', '→ идёт назначение: малое отклонение Pitch Bend не берём'); return; }
+        if (Math.abs(velocity - 64) < 8) return;
         const key = 'p' + ch;
         const now = performance.now();
         const stream = key === midiLearnCcKey && now - midiLearnCcTime < 500;
@@ -2548,8 +2461,7 @@
   // Нота: выбор срабатывает при каждом нажатии
   function handleMidiNote(ch, num, velocity) {
     const found = findMidiSlot('n', ch, num, velocity);
-    if (!found) { dbg('slot', '→ нота ' + num + ' velocity ' + velocity + ': подходящего слота нет'); return; }
-    dbg('slot', '→ нота попала в ' + midiSlotName(found));
+    if (!found) return;
     dispatchMidiFound(found);
   }
 
@@ -2576,22 +2488,15 @@
 
   // CC и Pitch Bend: выбор срабатывает, когда значение входит в диапазон квадрата.
   // Пока значение остаётся в том же диапазоне, повторов нет.
-  function midiSlotName(found) {
-    return MIDI_GROUP_NAMES[found.group] + ' ' + found.n;
-  }
-
   // CC и Pitch Bend приходят потоком, пока колесо/ручка движется. Ждём, пока поток остановится
   // (пауза MIDI_SETTLE_MS без новых значений), и засчитываем только последнее значение.
   const MIDI_SETTLE_MS = 50;      // <-- пауза в миллисекундах: сколько ждать остановки колеса
   const midiSettleTimers = {};
-  const midiSettleFirst = {};
   function settleMidiRange(type, ch, num, value) {
     const key = type + ':' + ch + ':' + num;
-    if (!(key in midiSettleTimers)) midiSettleFirst[key] = value;   // с какого значения начали движение
     clearTimeout(midiSettleTimers[key]);
     midiSettleTimers[key] = setTimeout(() => {
       delete midiSettleTimers[key];
-      dbg('slot', '→ колесо остановилось: было ' + midiSettleFirst[key] + ', стало ' + value);
       handleMidiRange(type, ch, num, value);
     }, MIDI_SETTLE_MS);
   }
@@ -2599,8 +2504,7 @@
   function handleMidiRange(type, ch, num, value) {
     const found = findMidiSlot(type, ch, num, value);
     // Каждое пришедшее значение проверяется заново: в каком оно диапазоне, тот слот и выбирается
-    if (!found) { dbg('slot', '→ значение ' + value + ' не попало ни в один диапазон — ничего не выбрано'); return; }
-    dbg('slot', '→ значение ' + value + ' → ' + midiSlotName(found));
+    if (!found) return;
     dispatchMidiFound(found);
   }
 
@@ -2612,26 +2516,22 @@
 
   // Сетка: кнопка n сразу кликает ячейку на своём месте (слева направо, сверху вниз)
   function handleMidiGridSlot(n) {
-    if (!inGame) { dbg('game', '→ игнор: уровень не открыт'); return; }
-    if (finished) { dbg('game', '→ игнор: таблица уже пройдена'); return; }
-    if (memorizePhase) { dbg('game', '→ игнор: идёт фаза запоминания'); return; }
+    if (!inGame) return;
+    if (finished) return;
+    if (memorizePhase) return;
     const row = Math.floor((n - 1) / currentSize) + 1;
     const col = (n - 1) % currentSize + 1;
-    dbg('game', '→ КЛИК (сетка ' + currentSize + 'x' + currentSize + '): строка ' + row + ', столбец ' + col);
     clickCellByRowCol(row, col);
   }
 
   // Таблица n работает, только если назначены линейки и ячейки 1..n
   function handleMidiSlot(row, cell) {
-    if (!inGame) { dbg('game', '→ игнор: уровень не открыт'); return; }
-    if (finished) { dbg('game', '→ игнор: таблица уже пройдена'); return; }
-    if (memorizePhase) { dbg('game', '→ игнор: идёт фаза запоминания'); return; }
+    if (!inGame) return;
+    if (finished) return;
+    if (memorizePhase) return;
     const map = midiMaps[midiProfileId];
     const ready = list => list.slice(0, currentSize).filter(Boolean).length === currentSize;
     if (currentSize < 2 || currentSize > MIDI_MAP_SIZE || !ready(map.rows) || !ready(map.cells)) {
-      dbg('game', '→ игнор: для таблицы ' + currentSize + 'x' + currentSize + ' должны быть назначены кнопки 1–' + currentSize +
-        ' в обоих блоках (сверху вниз: ' + map.rows.slice(0, currentSize).filter(Boolean).length + ' из ' + currentSize +
-        ', слева направо: ' + map.cells.slice(0, currentSize).filter(Boolean).length + ' из ' + currentSize + ')');
       return;
     }
     selectMidi(row, cell);
@@ -2643,26 +2543,19 @@
       if (row <= currentSize) {
         midiSelectedRow = row;   // последняя нажатая линейка побеждает
         midiSelectedCell = 0;    // порядок строгий: сначала линейка, потом ячейка
-        dbg('game', '→ выбрана линейка (сверху вниз) ' + row);
-      } else {
-        dbg('game', '→ линейка ' + row + ' больше размера таблицы ' + currentSize + ' — игнор');
       }
       return;
     }
 
     if (cell) {
       if (cell <= currentSize) midiSelectedCell = cell; // последняя нажатая ячейка побеждает
-      else dbg('game', '→ ячейка ' + cell + ' больше размера таблицы ' + currentSize + ' — игнор');
     } else {
       return;
     }
 
     if (midiSelectedRow && midiSelectedCell) {
-      dbg('game', '→ КЛИК: линейка ' + midiSelectedRow + ', ячейка ' + midiSelectedCell);
       clickCellByRowCol(midiSelectedRow, midiSelectedCell);
       midiSelectedCell = 0;   // линейка остаётся выбранной — дальше хватит одной ноты ячейки
-    } else if (midiSelectedCell) {
-      dbg('game', '→ ячейка ' + midiSelectedCell + ' запомнена, но линейка не выбрана — жду линейку (она сбросит ячейку!)');
     }
   }
 
@@ -3323,10 +3216,37 @@
     return `${pad2(min)}:${pad2(sec)}:${pad3(msPart)}`;
   }
 
+  // ---------- ШТРАФ ЗА ОШИБКУ: если галка включена, к времени прохождения добавляется N секунд за каждую ошибку ----------
+  const penaltyCheck = document.getElementById('penalty-check');
+  const penaltyInput = document.getElementById('penalty-input');
+  try {
+    penaltyCheck.checked = localStorage.getItem('schulte-penalty-on') === '1';
+    const savedSec = localStorage.getItem('schulte-penalty-sec');
+    if (savedSec !== null) penaltyInput.value = savedSec;
+  } catch (e) {}
+  penaltyCheck.addEventListener('change', () => {
+    try { localStorage.setItem('schulte-penalty-on', penaltyCheck.checked ? '1' : '0'); } catch (e) {}
+    penaltyCheck.blur();
+  });
+  penaltyInput.addEventListener('input', () => {
+    try { localStorage.setItem('schulte-penalty-sec', penaltyInput.value); } catch (e) {}
+  });
+  penaltyInput.addEventListener('keydown', (e) => {
+    e.stopPropagation();   // горячие клавиши игры не должны срабатывать при вводе числа
+    if (e.key === 'Enter') penaltyInput.blur();
+  });
+
+  // Штраф в миллисекундах за все ошибки текущей попытки (0, если галка выключена или в поле не число)
+  function penaltyMs() {
+    if (!penaltyCheck.checked) return 0;
+    const sec = parseFloat(String(penaltyInput.value).replace(',', '.'));
+    return (isFinite(sec) && sec > 0) ? Math.round(sec * 1000) * mistakes : 0;
+  }
+
   let lastAttemptTime = null; // время последнего завершённого прохождения (для плашки Alt+R/Alt+К), ни с чем не сравнивается
 
   function finishGame() {
-    const elapsed = performance.now() - startTime;
+    const elapsed = performance.now() - startTime + penaltyMs();   // + штраф за ошибки, если включён
     lastAttemptTime = elapsed; // запоминаем последнюю попытку — см. плашку #lastrun-display
     saveBestIfBetter(currentSize, elapsed); // рекорд считается всегда, даже при instantRestart
 
@@ -4017,46 +3937,20 @@
     }
   }, true);
 
-  // ---------- ОТЛАДКА пера и фокуса окна + защита после Alt+Tab ----------
-  // Журнал пишется после основных обработчиков пера, поэтому показывает состояние уже после них.
-  ['pointerdown', 'pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => {
-    document.addEventListener(type, (e) => {
-      if (e.pointerType !== 'pen' && type !== 'pointerdown') return;
-      const tg = e.target && e.target.id ? '#' + e.target.id : (e.target && e.target.className ? '.' + String(e.target.className).split(' ')[0] : (e.target && e.target.tagName));
-      dbg('pen', type + ' [' + e.pointerType + '] id ' + e.pointerId + ' кнопка ' + e.button + ' primary ' + e.isPrimary + ' цель ' + tg +
-        ' | жест: ' + (activePenGesture ? 'идёт' : 'нет') + ' | в игре: ' + inGame);
-    }, true);
-  });
-  document.addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'pen' || !activePenGesture) return;
-    const dy = Math.round(e.clientY - activePenGesture.startY);
-    const dist = Math.round(Math.hypot(e.clientX - activePenGesture.startX, e.clientY - activePenGesture.startY));
-    dbg('pen', 'pointermove [pen] dy ' + dy + ', путь ' + dist + ' из ' + Math.round(window.innerHeight * PEN_GESTURE_MIN_HEIGHT_FRACTION) +
-      ' | сработал: ' + activePenGesture.triggered, 'pm' + e.pointerId);
-  }, true);
-  ['keydown', 'keyup'].forEach(type => {
-    document.addEventListener(type, (e) => {
-      if (e.key === 'Alt' || e.key === 'Tab' || e.key === 'Meta' || e.key === 'Control') {
-        dbg('win', type + ' ' + e.key + ' (alt=' + e.altKey + ')');
-      }
-    }, true);
-  });
-
+  // ---------- защита после Alt+Tab ----------
   // После Alt+Tab браузер может не прислать pointerup/keyup: сбрасываем незавершённые жесты,
   // чтобы старое состояние не мешало следующему касанию пера.
-  function resetPointerStateAfterFocusChange(why) {
+  function resetPointerStateAfterFocusChange() {
     if (activePenGesture) {
       try { gameScreen.releasePointerCapture(activePenGesture.pointerId); } catch (_) {}
     }
-    const had = !!activePenGesture || !!lastHandledGamePointer || !!midiPenGesture;
     activePenGesture = null;
     lastHandledGamePointer = null;
     midiPenGesture = null;
-    dbg('win', why + (had ? ' — незавершённое состояние пера сброшено' : ''));
   }
-  window.addEventListener('blur', () => resetPointerStateAfterFocusChange('окно потеряло фокус'));
-  window.addEventListener('focus', () => resetPointerStateAfterFocusChange('окно получило фокус'));
-  document.addEventListener('visibilitychange', () => resetPointerStateAfterFocusChange('вкладка ' + document.visibilityState));
+  window.addEventListener('blur', resetPointerStateAfterFocusChange);
+  window.addEventListener('focus', resetPointerStateAfterFocusChange);
+  document.addEventListener('visibilitychange', resetPointerStateAfterFocusChange);
 
   // ---------- мобильная версия: определение устройства + свайпы ----------
   // isMobileDevice — true ТОЛЬКО на реальном телефоне/планшете (по строке
