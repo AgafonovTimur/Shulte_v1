@@ -287,22 +287,19 @@
      Стоит под кнопками темы, в том же столбце. Запрос доступа к MIDI
      происходит ТОЛЬКО по нажатию кнопки, при загрузке страницы — нет. */
   .midi-panel {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;                /* <-- расстояние между строкой "кнопка + список" и чекбоксом */
+    display: grid;
+    grid-template-columns: auto auto;   /* 2 колонки: обе строки ("подключить" + порт, профиль + "настроить") выровнены по ним */
+    justify-content: center;
+    align-items: stretch;
+    gap: 10px;                /* <-- расстояние между кнопками и списками */
     width: 100%;
     font-family: 'PT Sans', sans-serif;
   }
 
   /* Кнопка подключения и список входов — в ОДНУ строку: кнопка слева, список справа. */
-  .midi-row {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;                /* <-- расстояние между кнопкой и списком входов */
-  }
+  .midi-row { display: contents; }   /* элементы строки становятся ячейками сетки .midi-panel */
+  .midi-panel .midi-connect-btn, .midi-panel .midi-select { width: 100%; box-sizing: border-box; }
+  .midi-panel .midi-select { max-width: none; }
 
   .midi-connect-btn {
     background: var(--tile);
@@ -334,68 +331,21 @@
     padding: 6px 8px;
     max-width: 220px;         /* <-- ширина списка MIDI-входов */
     cursor: pointer;
+    /* полоса прокрутки открывающегося списка — в цвет темы */
+    scrollbar-color: color-mix(in srgb, var(--tile-text) 55%, var(--tile)) var(--tile);
   }
-
-  /* Чекбокс "с черными клавишами" — переключает раскладку нот
-     (только белые клавиши / все подряд, включая чёрные). */
-  .midi-chromatic {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    color: var(--tile-text);
-    font-size: 15px;          /* <-- размер шрифта подписи чекбокса */
-    font-weight: 700;
-    cursor: pointer;
-    user-select: none;
-    white-space: nowrap;
-  }
-
-  .midi-chromatic input {
-    width: 18px;              /* <-- размер квадратика чекбокса */
-    height: 18px;
-    cursor: pointer;
-    accent-color: var(--level-btn-active-color);
-  }
-
-  /* Настройки раскладки (чекбокс + два начала) видны ТОЛЬКО когда
-     подключена MIDI-клавиатура. Пока её нет — display: none, поэтому
-     место под них не резервируется и меню выглядит как без них. */
-  .midi-settings {
-    display: none;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;                /* <-- расстояние между чекбоксом и строками начала */
-  }
-
-  /* ---- Выбор ноты-НАЧАЛА для линеек и для ячеек ----
-     Строка: подпись, список нот, кнопка "назначить" (принимает ноту
-     прямо с MIDI-клавиатуры). */
-  .midi-start-row {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;                 /* <-- расстояние между подписью, списком и кнопкой */
-  }
-
-  .midi-start-label {
-    color: var(--tile-text);
-    font-size: 14px;          /* <-- размер шрифта подписи "начало линеек / ячеек" */
-    font-weight: 700;
-    white-space: nowrap;
-  }
-
-  .midi-start-select {
+  .midi-select:focus, .midi-select:focus-visible { outline: none; }   /* белая рамка после выбора не остаётся */
+  .midi-select option {
     background: var(--tile);
     color: var(--tile-text);
-    border: 2px solid transparent;
-    border-radius: 8px;
-    font-family: 'PT Sans', sans-serif;
-    font-size: 14px;          /* <-- размер шрифта в списке нот */
-    padding: 4px 6px;
-    cursor: pointer;
+    scrollbar-color: color-mix(in srgb, var(--tile-text) 55%, var(--tile)) var(--tile);
+  }
+  .midi-profile-select {
+    max-width: 220px;         /* <-- ширина списка профилей (название «миди клавиатура 1» помещается целиком) */
+    font-size: 15px;          /* <-- размер шрифта списка профилей */
   }
 
+  body.midi-menu #midi-settings-btn { display: none; }   /* внутри меню миди кнопка не нужна */
   .midi-learn-btn {
     background: var(--tile);
     color: var(--tile-text);
@@ -416,11 +366,289 @@
     color: var(--level-btn-active-color);
   }
 
-  /* Красная подсветка: такое начало назначить нельзя — диапазоны пересекаются */
+  /* Квадрат, для которого сейчас записывается нота / CC / Pitch Bend */
+  .midi-map-slot.listening {
+    border-color: var(--tile-text);     /* <-- рамка выбранного квадрата: цвет как у текста */
+    color: var(--tile-text);
+  }
+
+  /* Красная подсветка: эта кнопка устройства уже занята */
   .midi-invalid {
     border-color: var(--midi-invalid-color) !important;
     color: var(--midi-invalid-color) !important;
   }
+
+  /* ---------- МЕНЮ МИДИ: стоит на месте кнопок уровней ----------
+     Внутри: порт, 4 профиля, кнопки линеек и ячеек, "готово". */
+  #midi-profile-menu {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;                          /* <-- расстояние между блоками меню */
+    width: 300px;                       /* <-- ширина колонки профилей */
+    font-family: 'PT Sans', sans-serif;
+    font-weight: 700;
+    color: var(--tile-text);
+  }
+
+  body.midi-menu #level-grid { display: none; }
+  body.midi-menu #midi-profile-menu { display: flex; }
+  body.midi-menu .menu-grid { display: none; }
+  body.midi-menu #midi-map-panel { display: flex; }
+
+  /* выбор нот: стоит по центру на месте плиток размеров */
+  #midi-map-panel {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    width: 600px;                       /* <-- ширина блока выбора нот */
+    max-width: 70%;
+    font-family: 'PT Sans', sans-serif;
+    font-weight: 700;
+    color: var(--tile-text);
+  }
+
+  /* порт: список входов переезжает сюда, пока открыто меню */
+  #midi-menu-port { display: flex; justify-content: center; width: 100%; }
+  #midi-menu-port .midi-select { max-width: 100%; }
+
+  /* профили: столбиком, как кнопки уровней */
+  .midi-profile-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--level-btn-gap);
+    width: 100%;
+  }
+
+  #midi-profile-menu .level-item { width: 100%; }
+
+  #midi-profile-menu .level-tile {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* список выбора (вместо системного, чтобы цвета и полоса прокрутки были в цвет темы) */
+  #midi-select-popup {
+    display: none;
+    position: fixed;
+    max-height: 240px;                  /* <-- высота списка до появления прокрутки */
+    overflow-y: auto;
+    background: var(--tile);
+    color: var(--tile-text);
+    border-radius: 8px;
+    box-shadow: 0 4px 0 var(--shadow-color);
+    font-family: 'PT Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    z-index: 6500;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--tile-text) 55%, var(--tile)) var(--tile);
+  }
+  #midi-select-popup.show { display: block; }
+  #midi-select-popup::-webkit-scrollbar { width: 8px; }
+  #midi-select-popup::-webkit-scrollbar-track { background: var(--tile); border-radius: 8px; }
+  #midi-select-popup::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--tile-text) 55%, var(--tile));
+    border-radius: 8px;
+  }
+  .midi-select-item { padding: 7px 12px; cursor: pointer; white-space: nowrap; }
+  .midi-select-item:hover { background: color-mix(in srgb, var(--tile-text) 18%, var(--tile)); }
+  .midi-select-item.current { color: var(--level-btn-active-color); }
+
+  /* ---------- ОКНО ОТЛАДКИ (F9 или кнопка "отладка"): MIDI-сообщения, перо, фокус окна ---------- */
+  #dbg-win {
+    display: none;
+    position: fixed;
+    right: 10px;
+    bottom: 10px;
+    width: 760px;                       /* <-- ширина окна отладки */
+    max-width: calc(100vw - 20px);
+    height: 80vh;                       /* <-- высота окна отладки (фиксированная) */
+    flex-direction: column;
+    background: #111;
+    color: #ddd;
+    border: 1px solid #555;
+    border-radius: 8px;
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 12px;
+    z-index: 7000;
+    overflow: hidden;
+  }
+  #dbg-win.show { display: flex; }
+  #dbg-head { flex: none; display: flex; gap: 8px; align-items: center; padding: 6px 8px; background: #222; }
+  #dbg-head b { flex: 1; }
+  #dbg-head button { font-size: 12px; padding: 2px 8px; cursor: pointer; }
+  #dbg-state { flex: none; padding: 6px 8px; border-bottom: 1px solid #444; color: #9cf; white-space: pre-wrap; }
+  #dbg-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 8px; user-select: text !important; -webkit-user-select: text !important; }
+  #dbg-body div { white-space: pre-wrap; padding: 1px 0; }
+  #dbg-body .k-midi { color: #ffd479; }
+  #dbg-body .k-slot { color: #8fe28f; }
+  #dbg-body .k-game { color: #ff9ecf; }
+  #dbg-body .k-pen { color: #9cf; }
+  #dbg-body .k-win { color: #ff8a8a; }
+
+  /* окно с картинкой при наведении на "i" профиля: по центру экрана */
+  #midi-info-popup {
+    display: none;
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    background: var(--tile);
+    color: var(--tile-text);
+    font-family: 'PT Sans', sans-serif;
+    font-weight: 700;
+    padding: 16px;
+    border-radius: 12px;
+    box-shadow: 0 4px 0 var(--shadow-color);
+    z-index: 6000;
+    pointer-events: none;               /* окно не перехватывает мышь, закрывается вместе с уходом с "i" */
+  }
+
+  #midi-info-popup.show { display: flex; }
+
+  #midi-info-title { font-size: 26px; }  /* <-- размер надписи над картинкой */
+
+  #midi-info-img {
+    object-fit: contain;
+    max-width: 90vw;
+    max-height: calc(100vh - 110px);   /* на низком экране картинка уменьшается, пропорции сохраняются */
+  }
+
+  .midi-map-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-size: 18px;
+  }
+
+  .midi-map-slots {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    width: 100%;
+  }
+
+  .midi-map-slot {
+    aspect-ratio: 1 / 1;                /* <-- квадратные кнопки */
+    width: 100%;
+    padding: 2px;
+    overflow: hidden;
+    white-space: pre-line;
+    font-size: 13px;                    /* <-- шрифт в квадратах назначения */
+    line-height: 1.2;
+  }
+
+  /* квадрат назначения: номер сверху, нота / CC / Pitch Bend в центре, "от – до" внизу */
+  .midi-map-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 2px 6px;
+    cursor: pointer;
+  }
+
+  .midi-slot-num {
+    font-size: 17px;                    /* <-- размер номера в квадрате */
+    line-height: 1;
+  }
+
+  .midi-slot-label {
+    font-size: 13px;                    /* <-- размер ноты / CC / Pitch Bend */
+    line-height: 1.2;
+    white-space: pre-line;
+    text-align: center;
+    flex: 1;                            /* центр квадрата между номером и полями */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .midi-slot-range {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 13px;
+  }
+
+  .midi-slot-range input {
+    width: 40px;                        /* <-- ширина полей "от" и "до" в квадрате */
+    background: var(--bg);
+    color: var(--tile-text);
+    border: 1px solid transparent;
+    border-radius: 6px;
+    font-family: 'PT Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 2px 0;
+    text-align: center;
+    -moz-appearance: textfield;
+  }
+
+  .midi-slot-range input::-webkit-outer-spin-button,
+  .midi-slot-range input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  /* диапазоны двух кнопок с одним CC пересекаются */
+  .midi-overlap {
+    border-color: var(--midi-invalid-color) !important;
+    color: var(--midi-invalid-color) !important;
+  }
+
+  /* профили 1 и 2: линейки и ячейки (обёртка должна занимать всю ширину панели) */
+  #midi-map-lines {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;                          /* <-- расстояние между подписями, кнопками "очистить" и квадратами */
+    width: 100%;
+  }
+  .midi-map-head { margin-top: 6px; }   /* <-- отступ над подписью */
+
+  /* профили 3 и 4: кнопки размеров 2–10 и сетка кнопок выбранного размера */
+  #midi-map-gridbox { display: none; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
+  #midi-map-panel.grid-mode #midi-map-gridbox { display: flex; }
+  #midi-map-panel.grid-mode #midi-map-lines { display: none; }
+  .midi-grid-sizes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; width: 100%; }   /* 2 ряда: 2x2…6x6 и 7x7…10x10 + "очистить"; кнопки растянуты на всю ширину */
+  .midi-grid-size-btn { width: 100%; min-width: 0; font-size: 16px; padding: 8px 4px; }
+  .midi-grid-size-btn.active {
+    border-color: var(--tile-text);     /* <-- рамка выбранного размера: цвет как у текста */
+    color: var(--tile-text);
+  }
+  #midi-map-grid {
+    display: grid;
+    gap: 6px;                           /* <-- расстояние между квадратами сетки */
+    width: 100%;
+  }
+  #midi-map-grid .midi-map-slot { font-size: 11px; padding: 2px 1px 3px; }
+  #midi-map-grid .midi-slot-num { font-size: 13px; }
+  #midi-map-grid .midi-slot-label { font-size: 11px; }
+  #midi-map-grid.size-2 .midi-slot-num, #midi-map-grid.size-3 .midi-slot-num { font-size: 17px; }
+  #midi-map-grid.size-2 .midi-slot-label, #midi-map-grid.size-3 .midi-slot-label { font-size: 13px; }
+  #midi-map-grid.size-8 .midi-slot-label, #midi-map-grid.size-9 .midi-slot-label,
+  #midi-map-grid.size-10 .midi-slot-label { font-size: 9px; }
+  #midi-map-grid .midi-slot-range input { width: 42%; min-width: 0; font-size: 10px; }
+  #midi-map-grid .midi-slot-range { width: 100%; justify-content: center; font-size: 10px; }
+
+  #midi-map-status {
+    min-height: 22px;
+    font-size: 17px;
+    text-align: center;
+  }
+
+  /* чтобы жест пером вверх не превращался в прокрутку */
+  body.midi-menu #menu-screen { touch-action: none; }
 
   .level-tile {
     background: var(--tile);
@@ -1080,31 +1308,55 @@
   <div id="menu-screen">
     <div class="level-panel" id="level-panel">
       <div class="level-grid" id="level-grid"></div>
+      <div id="midi-profile-menu">
+        <div id="midi-menu-port"></div>
+        <div class="midi-profile-row">
+          <div class="level-item"><button class="level-tile" data-midi-profile="p1">миди клавиатура 1</button><span class="level-info-icon" data-midi-info="p1">i</span></div>
+          <div class="level-item"><button class="level-tile" data-midi-profile="p2">миди клавиатура 2</button><span class="level-info-icon" data-midi-info="p2">i</span></div>
+          <div class="level-item"><button class="level-tile" data-midi-profile="p3">миди 3</button><span class="level-info-icon" data-midi-info="p3">i</span></div>
+          <div class="level-item"><button class="level-tile" data-midi-profile="p4">миди 4</button><span class="level-info-icon" data-midi-info="p4">i</span></div>
+        </div>
+        <button class="midi-connect-btn" id="midi-menu-done-btn">готово</button>
+      </div>
       <div class="theme-row" id="theme-row"></div>
       <div class="midi-panel" id="midi-panel">
         <div class="midi-row">
           <button class="midi-connect-btn" id="midi-connect-btn">подключить миди</button>
           <select class="midi-select" id="midi-input-select"></select>
         </div>
-        <div class="midi-settings" id="midi-settings">
-          <label class="midi-chromatic">
-            <input type="checkbox" id="midi-chromatic-checkbox">
-            <span>с черными клавишами</span>
-          </label>
-          <div class="midi-start-row">
-            <span class="midi-start-label">начало линеек</span>
-            <select class="midi-start-select" id="midi-row-start-select"></select>
-            <button class="midi-learn-btn" id="midi-row-learn-btn">назначить</button>
-          </div>
-          <div class="midi-start-row">
-            <span class="midi-start-label">начало ячеек</span>
-            <select class="midi-start-select" id="midi-cell-start-select"></select>
-            <button class="midi-learn-btn" id="midi-cell-learn-btn">назначить</button>
-          </div>
+        <div class="midi-row" id="midi-profile-row" style="display:none">
+          <select class="midi-select midi-profile-select" id="midi-profile-select">
+            <option value="p1">миди клавиатура 1</option>
+            <option value="p2">миди клавиатура 2</option>
+            <option value="p3">миди 3</option>
+            <option value="p4">миди 4</option>
+          </select>
+          <button class="midi-connect-btn" id="midi-settings-btn">настроить</button>
         </div>
       </div>
     </div>
     <div class="menu-grid" id="menu-grid"></div>
+    <div id="midi-map-panel">
+      <div id="midi-map-lines">
+      <div class="midi-map-head">
+        <span>сверху вниз</span>
+        <button class="midi-learn-btn" data-map-clear="rows">очистить</button>
+      </div>
+      <div class="midi-map-slots" id="midi-map-rows"></div>
+      <div class="midi-map-head">
+        <span>слева направо</span>
+        <button class="midi-learn-btn" data-map-clear="cells">очистить</button>
+      </div>
+      <div class="midi-map-slots" id="midi-map-cells"></div>
+      </div>
+      <div id="midi-map-gridbox">
+        <div class="midi-grid-sizes" id="midi-grid-sizes">
+          <button class="midi-learn-btn midi-grid-size-btn" id="midi-grid-clear" data-map-clear="grid">очистить</button>
+        </div>
+        <div id="midi-map-grid"></div>
+      </div>
+      <div id="midi-map-status"></div>
+    </div>
   </div>
 
   <div id="game-screen">
@@ -1120,6 +1372,22 @@
   <div id="peek-overlay"></div>
 
   <div id="eye-overlay"></div>
+
+  <div id="dbg-win">
+    <div id="dbg-head">
+      <b>Отладка</b>
+      <button id="dbg-clear">очистить</button>
+      <button id="dbg-copy">копировать</button>
+      <button id="dbg-close">закрыть</button>
+    </div>
+    <div id="dbg-state"></div>
+    <div id="dbg-body"></div>
+  </div>
+
+  <div id="midi-info-popup">
+    <div id="midi-info-title"></div>
+    <img id="midi-info-img" alt="">
+  </div>
 
   <div id="info-overlay">
     <div id="info-box">
@@ -1592,16 +1860,7 @@
   //     Yamaha, где 60 = C3), поменяй это число на 72 — названия нот в
   //     списках сдвинутся вместе с ним.
   const MIDI_C4_NUMBER = 60;
-  const MIDI_MAX_SIZE_WHITE = 7;      // <-- максимум таблицы без чёрных клавиш (7 нот в последовательности)
-  const MIDI_MAX_SIZE_CHROMATIC = 10; // <-- максимум таблицы с чёрными клавишами (10 нот подряд)
-
-  const MIDI_DEFAULT_ROW_START = MIDI_C4_NUMBER - 12; // <-- начало линеек по умолчанию: C3
-  const MIDI_DEFAULT_CELL_START = MIDI_C4_NUMBER;     // <-- начало ячеек по умолчанию: C4
-
   const MIDI_NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-  // Полутоны белых клавиш внутри октавы: C D E F G A B
-  const MIDI_WHITE_STEPS = [0, 2, 4, 5, 7, 9, 11];
-
   function midiNoteName(note) {
     const rel = note - MIDI_C4_NUMBER;
     const pc = ((rel % 12) + 12) % 12;
@@ -1609,183 +1868,458 @@
     return MIDI_NOTE_NAMES[pc] + octave;
   }
 
-  function isWhiteNote(note) {
-    const pc = (((note - MIDI_C4_NUMBER) % 12) + 12) % 12;
-    return MIDI_WHITE_STEPS.indexOf(pc) !== -1;
-  }
-
-  // Последовательность нот от начала: с чёрными — подряд, без чёрных —
-  // сама нота начала плюс белые клавиши выше неё.
-  function buildMidiSequence(start, count, chromatic) {
-    const seq = [];
-    if (chromatic) {
-      for (let i = 0; i < count; i++) {
-        const note = start + i;
-        if (note > 127) break;
-        seq.push(note);
-      }
-      return seq;
-    }
-    for (let note = start; note <= 127 && seq.length < count; note++) {
-      if (note === start || isWhiteNote(note)) seq.push(note);
-    }
-    return seq;
-  }
-
-  function midiMaxSize(chromatic) {
-    return chromatic ? MIDI_MAX_SIZE_CHROMATIC : MIDI_MAX_SIZE_WHITE;
-  }
-
-  // Проверка пересечения: линейки и ячейки не должны делить ни одной ноты
-  // ни в режиме без чёрных, ни в режиме с чёрными.
-  function midiRangesConflict(rowStart, cellStart) {
-    for (const chromatic of [false, true]) {
-      const count = midiMaxSize(chromatic);
-      const rows = buildMidiSequence(rowStart, count, chromatic);
-      const cells = buildMidiSequence(cellStart, count, chromatic);
-      if (rows.length < count || cells.length < count) return true; // последовательность не влезает до 127
-      if (rows.some(n => cells.indexOf(n) !== -1)) return true;
-    }
-    return false;
-  }
-
   let midiAccess = null;
   let midiCurrentInput = null;   // MIDIInput, с которого сейчас слушаем ноты
   let midiSelectedRow = 0;       // выбранная линейка (0 = не выбрана); живёт до перезагрузки страницы
   let midiSelectedCell = 0;      // выбранная ячейка (0 = не выбрана); сбрасывается после каждого клика
-  let midiLearnTarget = null;    // 'rows' | 'cells' — ждём ноту с клавиатуры для назначения начала
 
   const midiConnectBtn = document.getElementById('midi-connect-btn');
   const midiInputSelect = document.getElementById('midi-input-select');
-  const midiSettingsEl = document.getElementById('midi-settings');
-  const midiChromaticCheckbox = document.getElementById('midi-chromatic-checkbox');
-  const midiRowStartSelect = document.getElementById('midi-row-start-select');
-  const midiCellStartSelect = document.getElementById('midi-cell-start-select');
-  const midiRowLearnBtn = document.getElementById('midi-row-learn-btn');
-  const midiCellLearnBtn = document.getElementById('midi-cell-learn-btn');
+  const midiProfileSelect = document.getElementById('midi-profile-select');
+  const midiProfileRow = document.getElementById('midi-profile-row');
+  const midiSettingsBtn = document.getElementById('midi-settings-btn');
+  midiProfileSelect.style.display = 'block';
+  // ---------- МИДИ-ПРОФИЛИ: каждая кнопка назначается отдельно ----------
+  // Кнопка запоминается строкой "тип:канал:номер", тип n — нота, c — CC.
+  // Всё, что меняется в меню, пишется в черновик (midiDraft). Сохраняется
+  // черновик ТОЛЬКО кнопкой "готово" под списком профилей.
+  // ---------- ОКНА С КАРТИНКАМИ ПРИ НАВЕДЕНИИ НА "i" У ПРОФИЛЕЙ ----------
+  const MIDI_INFO_IMAGE_SIZE = 500;     // <-- сторона картинки в окне (500 × 500)
+  const MIDI_INFO_KEYBOARD_TITLE = 'Пример midi клавиатуры';   // <-- надпись над картинкой (профили 1 и 2)
+  const image_url1 = 'https://cdn.inmusicbrands.com/m-audio/product-images/oxygenProMini/Bottom-Banner.jpg';   // <-- картинка профиля "миди клавиатура 1"
+  const image_url2 = 'https://cdn.inmusicbrands.com/m-audio/product-images/oxygenProMini/Bottom-Banner.jpg';   // <-- картинка профиля "миди клавиатура 2"
+  const image_url3 = 'https://sun9-71.vkuserphoto.ru/s/v1/ig2/8L0ugWp4op2BtXlJ0ZGSL5TvZCgMYpO6Iywq633ytuQ1pAGEivEQazCyVm_3PwFsR4USN_ZtVpwnn11CjxTVwL6sEs7ciw.jpg?quality=96&as=32x32,48x48,72x72,108x108,160x160,240x239,360x359,391x390&from=bu&cs=391x0';   // <-- картинка профиля "миди 3"
+  const image_url4 = 'https://sun9-71.vkuserphoto.ru/s/v1/ig2/8L0ugWp4op2BtXlJ0ZGSL5TvZCgMYpO6Iywq633ytuQ1pAGEivEQazCyVm_3PwFsR4USN_ZtVpwnn11CjxTVwL6sEs7ciw.jpg?quality=96&as=32x32,48x48,72x72,108x108,160x160,240x239,360x359,391x390&from=bu&cs=391x0';   // <-- картинка профиля "миди 4"
+  const MIDI_PROFILE_INFO = {
+    p1: { title: MIDI_INFO_KEYBOARD_TITLE, image: image_url1 },
+    p2: { title: MIDI_INFO_KEYBOARD_TITLE, image: image_url2 },
+    p3: { title: '', image: image_url3 },
+    p4: { title: '', image: image_url4 }
+  };
 
-  function loadMidiNumber(key, def) {
-    let raw = null;
-    try { raw = localStorage.getItem(key); } catch (e) {}
-    const n = parseInt(raw, 10);
-    return (Number.isFinite(n) && n >= 0 && n <= 127) ? n : def;
+
+  const MIDI_MAP_SIZE = 10;
+  const MIDI_PROFILE_IDS = ['p1', 'p2', 'p3', 'p4'];
+  const MIDI_GRID_PROFILES = ['p3', 'p4'];   // профили с сеткой: каждая кнопка = своя ячейка таблицы
+  const MIDI_GRID_SIZES = [2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const isGridProfile = id => MIDI_GRID_PROFILES.indexOf(id) !== -1;
+  const midiProfileBtns = Array.from(document.querySelectorAll('[data-midi-profile]'));
+  const midiMenuDoneBtn = document.getElementById('midi-menu-done-btn');
+  const midiMenuPort = document.getElementById('midi-menu-port');
+  const midiRowEl = document.querySelector('#midi-panel .midi-row');
+  const midiMapStatus = document.getElementById('midi-map-status');
+
+  function loadMidiProfileId() {
+    let id = null;
+    try { id = localStorage.getItem('schulte-midi-profile'); } catch (e) {}
+    return MIDI_PROFILE_IDS.indexOf(id) !== -1 ? id : 'p1';
   }
 
-  function loadMidiChromatic() {
-    try { return localStorage.getItem('schulte-midi-chromatic') === '1'; } catch (e) { return false; }
-  }
-
-  let midiChromatic = loadMidiChromatic();
-  let midiRowStart = loadMidiNumber('schulte-midi-row-start', MIDI_DEFAULT_ROW_START);
-  let midiCellStart = loadMidiNumber('schulte-midi-cell-start', MIDI_DEFAULT_CELL_START);
-  // Если сохранённая пара почему-то конфликтует (например, файл переносили),
-  // возвращаем значения по умолчанию.
-  if (midiRangesConflict(midiRowStart, midiCellStart)) {
-    midiRowStart = MIDI_DEFAULT_ROW_START;
-    midiCellStart = MIDI_DEFAULT_CELL_START;
-  }
-
-  // Готовые карты "нота -> номер линейки/ячейки" для текущего режима.
-  let midiRowNotes = {};
-  let midiCellNotes = {};
-
-  function rebuildMidiMaps() {
-    const count = midiMaxSize(midiChromatic);
-    midiRowNotes = {};
-    midiCellNotes = {};
-    buildMidiSequence(midiRowStart, count, midiChromatic).forEach((note, i) => { midiRowNotes[note] = i + 1; });
-    buildMidiSequence(midiCellStart, count, midiChromatic).forEach((note, i) => { midiCellNotes[note] = i + 1; });
-  }
-
-  function fillMidiStartSelect(select, value) {
-    select.innerHTML = '';
-    for (let note = 0; note <= 127; note++) {
-      const opt = document.createElement('option');
-      opt.value = String(note);
-      opt.textContent = midiNoteName(note);
-      select.appendChild(opt);
-    }
-    select.value = String(value);
-  }
-
-  fillMidiStartSelect(midiRowStartSelect, midiRowStart);
-  fillMidiStartSelect(midiCellStartSelect, midiCellStart);
-  midiChromaticCheckbox.checked = midiChromatic;
-  rebuildMidiMaps();
-
-  // Чекбокс и обе строки начала показываются только при подключённой
-  // MIDI-клавиатуре; без неё они полностью убраны из разметки.
-  function updateMidiSettingsVisibility() {
-    const connected = !!midiCurrentInput;
-    midiSettingsEl.style.display = connected ? 'flex' : 'none';
-    if (!connected) setMidiLearnTarget(null); // клавиатуру отключили — ожидание ноты снимаем
-  }
-
-  updateMidiSettingsVisibility();
-
-  function flashMidiInvalid(el) {
-    el.classList.add('midi-invalid');
-    setTimeout(() => el.classList.remove('midi-invalid'), 1200); // <-- сколько держится красная подсветка, мс
-  }
-
-  function setMidiLearnTarget(target) {
-    midiLearnTarget = target;
-    midiRowLearnBtn.classList.toggle('listening', target === 'rows');
-    midiCellLearnBtn.classList.toggle('listening', target === 'cells');
-  }
-
-  // Возвращает true, если начало применено; false — если пересечение диапазонов.
-  function applyMidiStart(target, note) {
-    const rowStart = target === 'rows' ? note : midiRowStart;
-    const cellStart = target === 'cells' ? note : midiCellStart;
-    if (midiRangesConflict(rowStart, cellStart)) return false;
-
-    midiRowStart = rowStart;
-    midiCellStart = cellStart;
+  function loadMidiMap(id) {
+    const empty = () => new Array(MIDI_MAP_SIZE).fill(null);
+    const map = { rows: empty(), cells: empty(), grids: {} };
+    MIDI_GRID_SIZES.forEach(n => { map.grids[n] = new Array(n * n).fill(null); });
     try {
-      localStorage.setItem('schulte-midi-row-start', String(midiRowStart));
-      localStorage.setItem('schulte-midi-cell-start', String(midiCellStart));
+      const saved = JSON.parse(localStorage.getItem('schulte-midi-map-' + id));
+      ['rows', 'cells'].forEach(group => {
+        map[group] = map[group].map((v, i) => (saved && saved[group] && saved[group][i]) || null);
+      });
+      MIDI_GRID_SIZES.forEach(n => {
+        const g = saved && saved.grids && saved.grids[n];
+        if (g) map.grids[n] = map.grids[n].map((v, i) => g[i] || null);
+      });
     } catch (e) {}
-    midiRowStartSelect.value = String(midiRowStart);
-    midiCellStartSelect.value = String(midiCellStart);
-    rebuildMidiMaps();
-    resetMidiSelection();
+    return map;
+  }
+
+  const copyMidiData = data => JSON.parse(JSON.stringify(data));
+
+  let midiMaps = {};                       // сохранённые назначения
+  MIDI_PROFILE_IDS.forEach(id => { midiMaps[id] = loadMidiMap(id); });
+  let midiProfileId = loadMidiProfileId(); // сохранённый профиль, по нему идёт игра
+  midiProfileSelect.value = midiProfileId;
+  let midiDraft = null;      // { profileId, maps } — пока открыто меню профилей
+  let midiMapLearn = null;   // { group: 'rows'|'cells'|'grid', index } — ждём нажатие
+  let midiGridSize = 3;      // какая сетка сейчас открыта в меню профилей 3 и 4 (запоминается)
+  try {
+    const savedSize = Number(localStorage.getItem('schulte-midi-grid-size'));
+    if (MIDI_GRID_SIZES.indexOf(savedSize) !== -1) midiGridSize = savedSize;
+  } catch (e) {}
+
+  // Список кнопок группы: линейки, ячейки или сетка размера size
+  function midiList(map, group, size) {
+    return group === 'grid' ? map.grids[size] : map[group];
+  }
+
+  // Профиль считается настроенным, если в нём назначена хоть одна кнопка
+  function midiProfileConfigured(id) {
+    const m = midiMaps[id];
+    if (isGridProfile(id)) return MIDI_GRID_SIZES.some(n => m.grids[n].some(Boolean));   // у профилей 3 и 4 линейки не используются
+    return m.rows.some(Boolean) || m.cells.some(Boolean);
+  }
+
+  // Код кнопки: "n:канал:нота" или "c:канал:номер:от:до" (диапазон значений CC).
+  // Старые записи "c:канал:номер" читаются как диапазон 1–127.
+  function parseMidiCode(code) {
+    const [type, ch, num, min, max] = code.split(':');
+    return {
+      type, ch: Number(ch), num: Number(num),
+      min: min === undefined ? 0 : Number(min),
+      max: max === undefined ? 127 : Number(max)
+    };
+  }
+
+  function makeRangeCode(type, ch, num, min, max) {
+    return [type, ch, num, min, max].join(':');
+  }
+
+  // Подпись в центре квадрата (диапазон "от – до" — отдельными полями внизу)
+  function midiCodeLabel(code) {
+    const c = parseMidiCode(code);
+    const chan = c.ch > 1 ? '\nканал ' + c.ch : '';
+    if (c.type === 'c') return 'CC ' + c.num + chan;
+    if (c.type === 'p') return 'Pitch Bend' + chan;
+    return midiNoteName(c.num) + ' (' + c.num + ')' + chan;
+  }
+
+  // У кнопки есть "соседи" с тем же сигналом и пересекающимся диапазоном — это ошибка
+  function midiSlotOverlaps(map, group, index) {
+    const a = midiList(map, group, midiGridSize)[index];
+    if (!a) return false;
+    const ca = parseMidiCode(a);
+    const groups = group === 'grid' ? ['grid'] : ['rows', 'cells'];
+    return groups.some(g => midiList(map, g, midiGridSize).some((code, i) => {
+      if (!code || (g === group && i === index)) return false;
+      const cb = parseMidiCode(code);
+      return cb.type === ca.type && cb.ch === ca.ch && cb.num === ca.num &&
+        cb.min <= ca.max && ca.min <= cb.max;
+    }));
+  }
+
+  const MIDI_GROUP_NAMES = { rows: 'сверху вниз', cells: 'слева направо', grid: 'кнопка сетки' };
+
+  const midiMapSlotEls = { rows: [], cells: [], grid: [] };
+
+  // Квадрат назначения: номер, подпись, поля "от – до"
+  function createMidiSlot(group, i) {
+    const el = document.createElement('div');
+    el.className = 'midi-learn-btn midi-map-slot';
+    const numEl = document.createElement('div');
+    numEl.className = 'midi-slot-num';
+    const labelEl = document.createElement('div');
+    labelEl.className = 'midi-slot-label';
+    const rangeEl = document.createElement('div');
+    rangeEl.className = 'midi-slot-range';
+    const minInp = document.createElement('input');
+    const maxInp = document.createElement('input');
+    [minInp, maxInp].forEach(inp => {
+      inp.type = 'number';
+      inp.min = '0';
+      inp.max = '127';
+      inp.step = '1';
+      inp.addEventListener('click', (e) => e.stopPropagation()); // клик по полю не меняет выбор
+      inp.addEventListener('input', () => applyMidiRange(group, i, inp === minInp));
+      inp.addEventListener('change', () => renderMidiMap());
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
+    });
+    rangeEl.append(minInp, document.createTextNode('–'), maxInp);
+    el.append(numEl, labelEl, rangeEl);
+    el._parts = { numEl, labelEl, rangeEl, minInp, maxInp };
+    // Выбор меняется только кликом по другому квадрату
+    el.addEventListener('click', () => {
+      const same = midiMapLearn && midiMapLearn.group === group && midiMapLearn.index === i;
+      setMidiMapLearn(same ? null : { group, index: i });
+    });
+    return el;
+  }
+
+  ['rows', 'cells'].forEach(group => {
+    const holder = document.getElementById('midi-map-' + group);
+    for (let i = 0; i < MIDI_MAP_SIZE; i++) {
+      const el = createMidiSlot(group, i);
+      holder.appendChild(el);
+      midiMapSlotEls[group].push(el);
+    }
+  });
+
+  // Сетка: квадраты создаются заново под выбранный размер
+  const midiGridEl = document.getElementById('midi-map-grid');
+  const midiMapPanel = document.getElementById('midi-map-panel');
+  const midiGridSizesEl = document.getElementById('midi-grid-sizes');
+  const midiGridSizeBtns = {};
+  MIDI_GRID_SIZES.forEach(n => {
+    const btn = document.createElement('button');
+    btn.className = 'midi-learn-btn midi-grid-size-btn';
+    btn.textContent = n + 'x' + n;
+    btn.addEventListener('click', () => {
+      midiGridSize = n;
+      try { localStorage.setItem('schulte-midi-grid-size', String(n)); } catch (e) {}
+      buildMidiGrid();
+      setMidiMapLearn(null);
+    });
+    midiGridSizesEl.insertBefore(btn, document.getElementById('midi-grid-clear'));   // "очистить" всегда последней
+    midiGridSizeBtns[n] = btn;
+  });
+
+  function buildMidiGrid() {
+    midiGridEl.innerHTML = '';
+    midiMapSlotEls.grid = [];
+    midiGridEl.className = 'size-' + midiGridSize;
+    midiGridEl.style.gridTemplateColumns = 'repeat(' + midiGridSize + ', 1fr)';
+    for (let i = 0; i < midiGridSize * midiGridSize; i++) {
+      const el = createMidiSlot('grid', i);
+      midiGridEl.appendChild(el);
+      midiMapSlotEls.grid.push(el);
+    }
+  }
+  buildMidiGrid();
+
+  function renderMidiMap() {
+    if (!midiDraft) return;
+    const map = midiDraft.maps[midiDraft.profileId];
+    const gridMode = isGridProfile(midiDraft.profileId);
+    midiMapPanel.classList.toggle('grid-mode', gridMode);
+    MIDI_GRID_SIZES.forEach(n => midiGridSizeBtns[n].classList.toggle('active', n === midiGridSize));
+    (gridMode ? ['grid'] : ['rows', 'cells']).forEach(group => {
+      midiMapSlotEls[group].forEach((el, i) => {
+        const code = midiList(map, group, midiGridSize)[i];
+        const parts = el._parts;
+        parts.numEl.textContent = i + 1;
+        el.classList.toggle('listening',
+          !!midiMapLearn && midiMapLearn.group === group && midiMapLearn.index === i);
+        el.classList.toggle('midi-overlap', midiSlotOverlaps(map, group, i));
+        if (!code) {
+          parts.labelEl.textContent = '—';
+          parts.rangeEl.style.display = 'none';
+          return;
+        }
+        const c = parseMidiCode(code);
+        parts.labelEl.textContent = midiCodeLabel(code);
+        parts.rangeEl.style.display = 'flex';
+        // поле, в которое сейчас вписывают цифры, не перезаписываем
+        if (document.activeElement !== parts.minInp) parts.minInp.value = c.min;
+        if (document.activeElement !== parts.maxInp) parts.maxInp.value = c.max;
+      });
+    });
+    if (midiMapLearn) {
+      midiMapStatus.textContent = 'нажмите на кнопку на устройстве чтобы привязать ее';
+    } else {
+      midiMapStatus.textContent = '';
+    }
+  }
+
+  // Правка диапазона вручную: значения 0–127, "от" не больше "до"
+  function applyMidiRange(group, index, editingMin) {
+    if (!midiDraft) return;
+    const list = midiList(midiDraft.maps[midiDraft.profileId], group, midiGridSize);
+    const code = list[index];
+    if (!code) return;
+    const c = parseMidiCode(code);
+    const parts = midiMapSlotEls[group][index]._parts;
+    let min = parseInt(parts.minInp.value, 10);
+    let max = parseInt(parts.maxInp.value, 10);
+    if (Number.isNaN(min) || Number.isNaN(max)) return;   // поле пустое — ждём ввода
+    const clamp = v => Math.max(0, Math.min(127, v));
+    min = clamp(min);
+    max = clamp(max);
+    if (min > max) { if (editingMin) max = min; else min = max; }
+    list[index] = makeRangeCode(c.type, c.ch, c.num, min, max);
+    renderMidiMap();
+  }
+
+  function setMidiMapLearn(state) {
+    midiMapLearn = state;
+    renderMidiMap();
+  }
+
+  function renderMidiProfileMenu() {
+    midiProfileBtns.forEach(btn => {
+      btn.classList.toggle('active', !!midiDraft && btn.dataset.midiProfile === midiDraft.profileId);
+    });
+  }
+
+  // Открывается сразу в сохранённом профиле (по умолчанию — "миди клавиатура 1")
+  function openMidiMenu() {
+    if (midiDraft || !midiCurrentInput || inGame) return;
+    midiDraft = { profileId: midiProfileId, maps: copyMidiData(midiMaps) };
+    clearImprovement(); // кнопки уровней убраны — меню сменилось
+    midiMenuPort.appendChild(midiInputSelect);   // порт виден прямо в меню
+    document.body.classList.add('midi-menu');
+    renderMidiProfileMenu();
+    setMidiMapLearn(null);
+  }
+
+  // save = true только по кнопке "готово"
+  function exitMidiMenu(save) {
+    if (!midiDraft) return;
+    setMidiMapLearn(null);
+    if (save) {
+      midiMaps = midiDraft.maps;
+      midiProfileId = midiDraft.profileId;
+      try {
+        localStorage.setItem('schulte-midi-profile', midiProfileId);
+        MIDI_PROFILE_IDS.forEach(id => {
+          localStorage.setItem('schulte-midi-map-' + id, JSON.stringify(midiMaps[id]));
+        });
+      } catch (e) {}
+      midiSelectedRow = 0;
+      midiCcActive = {};
+      resetMidiSelection();
+      midiProfileSelect.value = midiProfileId;   // список под "подключить миди" показывает выбранный профиль
+    }
+    midiDraft = null;
+    hideMidiInfo();
+    midiRowEl.appendChild(midiInputSelect);      // порт возвращается к кнопке подключения
+    document.body.classList.remove('midi-menu');
+  }
+
+  // Назад (колесо вверх, перо вверх, свайп вверх, Esc): выход без сохранения.
+  let midiLastBackTime = 0;
+  function midiBack() {
+    if (!midiDraft || inGame || infoOn) return;
+    const now = performance.now();
+    if (now - midiLastBackTime < 400) return;
+    midiLastBackTime = now;
+    exitMidiMenu(false);
+  }
+
+  // Нажатие на устройстве во время назначения
+  // Возвращает true, если на кнопку встало значение без повтора
+  function assignMidiCode(code) {
+    const map = midiDraft.maps[midiDraft.profileId];
+    const { group, index } = midiMapLearn;
+    // тот же сигнал на этом же квадрате — диапазон сохраняем
+    const list = midiList(map, group, midiGridSize);
+    const old = list[index];
+    if (old && old.split(':').slice(0, 3).join(':') === code.split(':').slice(0, 3).join(':')) {
+      code = old;
+    }
+    list[index] = code;
+    // Повтор (пересекающийся диапазон) — квадрат красный, остаёмся на нём: исправить
+    // можно другой кнопкой или полями "от – до". На соседний переходим, только если всё верно.
+    if (midiSlotOverlaps(map, group, index)) {
+      setMidiMapLearn({ group, index });
+      return false;
+    }
+    setMidiMapLearn(index + 1 < list.length ? { group, index: index + 1 } : null);
     return true;
   }
 
-  function handleMidiStartChange(target, note, select, btn) {
-    if (applyMidiStart(target, note)) return;
-    // не применилось — вернуть список к прежнему значению и подсветить красным
-    select.value = String(target === 'rows' ? midiRowStart : midiCellStart);
-    flashMidiInvalid(select);
-    flashMidiInvalid(btn);
+  document.querySelectorAll('[data-map-clear]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const group = btn.dataset.mapClear;
+      const what = group === 'grid' ? 'таблица ' + midiGridSize + 'x' + midiGridSize : MIDI_GROUP_NAMES[group];
+      if (!confirm('Очистить все кнопки: ' + what + '?')) return;
+      midiList(midiDraft.maps[midiDraft.profileId], group, midiGridSize).fill(null);
+      setMidiMapLearn(null);
+    });
+  });
+
+  midiMenuDoneBtn.addEventListener('click', () => exitMidiMenu(true));
+
+  // Выбор профиля списком под "подключить миди": применяется и сохраняется сразу
+  midiProfileSelect.addEventListener('change', () => {
+    midiProfileId = midiProfileSelect.value;
+    try { localStorage.setItem('schulte-midi-profile', midiProfileId); } catch (e) {}
+    midiSelectedRow = 0;
+    midiCcActive = {};
+    resetMidiSelection();
+    if (midiDraft) {          // меню профилей открыто — переключаем и его
+      midiDraft.profileId = midiProfileId;
+      setMidiMapLearn(null);
+      renderMidiProfileMenu();
+    }
+    midiProfileSelect.blur();
+  });
+
+  // Свой выпадающий список для выбора устройства и профиля (системный список не красится в цвет темы)
+  const midiSelectPopup = document.createElement('div');
+  midiSelectPopup.id = 'midi-select-popup';
+  document.body.appendChild(midiSelectPopup);
+  let midiSelectPopupFor = null;
+
+  function closeMidiSelectPopup() {
+    midiSelectPopup.classList.remove('show');
+    if (midiSelectPopupFor) midiSelectPopupFor.blur();
+    midiSelectPopupFor = null;
   }
 
-  midiRowStartSelect.addEventListener('change', () => {
-    handleMidiStartChange('rows', parseInt(midiRowStartSelect.value, 10), midiRowStartSelect, midiRowLearnBtn);
+  function openMidiSelectPopup(sel) {
+    midiSelectPopup.innerHTML = '';
+    Array.from(sel.options).forEach(opt => {
+      const item = document.createElement('div');
+      item.className = 'midi-select-item' + (opt.value === sel.value ? ' current' : '');
+      item.textContent = opt.textContent;
+      item.addEventListener('click', () => {
+        const changed = sel.value !== opt.value;
+        sel.value = opt.value;
+        closeMidiSelectPopup();
+        if (changed) sel.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      midiSelectPopup.appendChild(item);
+    });
+    midiSelectPopup.classList.add('show');
+    const r = sel.getBoundingClientRect();
+    midiSelectPopup.style.minWidth = r.width + 'px';
+    midiSelectPopup.style.left = Math.max(4, Math.min(r.left, window.innerWidth - midiSelectPopup.offsetWidth - 4)) + 'px';
+    const h = midiSelectPopup.offsetHeight;
+    const below = window.innerHeight - r.bottom - 8;
+    midiSelectPopup.style.top = (below >= h || below >= r.top ? r.bottom + 4 : Math.max(4, r.top - h - 4)) + 'px';
+    midiSelectPopupFor = sel;
+  }
+
+  [midiInputSelect, midiProfileSelect].forEach(sel => {
+    sel.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();   // системный список не открываем
+      if (midiSelectPopupFor === sel) closeMidiSelectPopup();
+      else openMidiSelectPopup(sel);
+    });
+  });
+  document.addEventListener('mousedown', (e) => {
+    if (midiSelectPopupFor && !midiSelectPopup.contains(e.target) && e.target !== midiSelectPopupFor) closeMidiSelectPopup();
+  }, true);
+  document.addEventListener('keydown', (e) => { if (e.code === 'Escape' && midiSelectPopupFor) closeMidiSelectPopup(); }, true);
+  window.addEventListener('blur', closeMidiSelectPopup);
+  window.addEventListener('resize', closeMidiSelectPopup);
+
+  // Окно с картинкой: показывается по нажатию на "i", с уходом мыши с кнопки закрывается
+  const midiInfoPopup = document.getElementById('midi-info-popup');
+  const midiInfoTitle = document.getElementById('midi-info-title');
+  const midiInfoImg = document.getElementById('midi-info-img');
+  function hideMidiInfo() { midiInfoPopup.classList.remove('show'); }
+  document.querySelectorAll('[data-midi-info]').forEach(icon => {
+    icon.addEventListener('click', () => {   // показывается по нажатию на "i", закрывается, когда мышь уходит с кнопки
+      const info = MIDI_PROFILE_INFO[icon.dataset.midiInfo];
+      midiInfoTitle.textContent = info.title;
+      midiInfoTitle.style.display = info.title ? '' : 'none';
+      midiInfoImg.style.width = MIDI_INFO_IMAGE_SIZE + 'px';
+      midiInfoImg.style.height = MIDI_INFO_IMAGE_SIZE + 'px';
+      midiInfoImg.src = info.image;
+      midiInfoPopup.classList.add('show');
+    });
+    icon.addEventListener('mouseleave', hideMidiInfo);
   });
 
-  midiCellStartSelect.addEventListener('change', () => {
-    handleMidiStartChange('cells', parseInt(midiCellStartSelect.value, 10), midiCellStartSelect, midiCellLearnBtn);
+  midiProfileBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      midiDraft.profileId = btn.dataset.midiProfile;
+      setMidiMapLearn(null);   // другой профиль — ожидание нажатия снимаем
+      renderMidiProfileMenu();
+      renderMidiMap();
+    });
   });
 
-  midiRowLearnBtn.addEventListener('click', () => {
-    setMidiLearnTarget(midiLearnTarget === 'rows' ? null : 'rows'); // повторное нажатие отменяет ожидание
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Escape') midiBack();
+    // Delete стирает значение выбранного (подсвеченного) слота; слот остаётся выбранным
+    if (e.code === 'Delete' && midiDraft && midiMapLearn && e.target.tagName !== 'INPUT') {
+      e.preventDefault();
+      midiList(midiDraft.maps[midiDraft.profileId], midiMapLearn.group, midiGridSize)[midiMapLearn.index] = null;
+      renderMidiMap();
+    }
   });
 
-  midiCellLearnBtn.addEventListener('click', () => {
-    setMidiLearnTarget(midiLearnTarget === 'cells' ? null : 'cells');
-  });
-
-  midiChromaticCheckbox.addEventListener('change', () => {
-    midiChromatic = midiChromaticCheckbox.checked;
-    try { localStorage.setItem('schulte-midi-chromatic', midiChromatic ? '1' : '0'); } catch (e) {}
-    rebuildMidiMaps();
-    resetMidiSelection(); // раскладка сменилась — недовыбранную ячейку сбрасываем, линейка остаётся
-  });
-
-  // Сбрасывается только ячейка — выбранная линейка намеренно сохраняется
-  // (в памяти страницы, никуда не записывается).
   function resetMidiSelection() {
     midiSelectedCell = 0;
   }
@@ -1815,6 +2349,12 @@
     saveMidiInputId(id);
     resetMidiSelection();
     updateMidiSettingsVisibility();
+  }
+
+  // Устройство отключили — меню профилей закрываем без сохранения
+  function updateMidiSettingsVisibility() {
+    midiProfileRow.style.display = midiCurrentInput ? 'contents' : 'none';   // виден, пока миди подключено
+    if (!midiCurrentInput) exitMidiMenu(false);
   }
 
   function refreshMidiInputs() {
@@ -1855,14 +2395,102 @@
     if (!navigator.requestMIDIAccess) return; // браузер без поддержки MIDI (нужен Chrome, Edge или Opera)
     if (midiAccess) {           // уже подключено — просто обновляем список входов
       refreshMidiInputs();
+      if (!midiProfileConfigured(midiProfileId)) openMidiMenu();   // настроенный профиль — в настройки не кидаем
       return;
     }
     navigator.requestMIDIAccess({ sysex: false }).then(access => {
       midiAccess = access;
       midiAccess.onstatechange = () => refreshMidiInputs();
       refreshMidiInputs();
+      if (!midiProfileConfigured(midiProfileId)) openMidiMenu();   // настроенный профиль — в настройки не кидаем
     }).catch(() => {});
   });
+  midiSettingsBtn.addEventListener('click', () => openMidiMenu());
+
+  // ---------- ОТЛАДКА: журнал событий (открывается по F9 или кнопке "отладка") ----------
+  const dbgLines = [];
+  let dbgOpen = false;
+  let dbgDirty = false;
+  const dbgWin = document.getElementById('dbg-win');
+  const dbgBody = document.getElementById('dbg-body');
+  const dbgStateEl = document.getElementById('dbg-state');
+
+  // key — одинаковые подряд идущие записи (поток CC / Pitch Bend / перемещение пера)
+  // сворачиваются в одну строку со счётчиком, чтобы журнал не заливало
+  function dbg(kind, text, key) {
+    const t = (performance.now() / 1000).toFixed(2);
+    const top = dbgLines[0];
+    if (key && top && top.key === key) {
+      top.count++;
+      top.text = text;
+      top.t = t;
+    } else {
+      dbgLines.unshift({ kind, text, key, t, count: 1 });
+      if (dbgLines.length > 80) dbgLines.pop();
+    }
+    if (dbgOpen && !dbgDirty) {
+      dbgDirty = true;
+      requestAnimationFrame(renderDbg);
+    }
+  }
+
+  function dbgStateText() {
+    const map = midiMaps[midiProfileId];
+    const fmt = list => list.map(c => c ? c.split(':').slice(0, 1).concat(c.split(':').slice(2)).join(':') : '-').join(' ');
+    return 'окно в фокусе: ' + document.hasFocus() + ' | в игре: ' + inGame + ' | таблица: ' + (inGame ? currentSize : '-') +
+      ' | финиш: ' + finished + '\n' +
+      'профиль: ' + midiProfileId + ' | линейка выбрана: ' + midiSelectedRow + ' | ячейка выбрана: ' + midiSelectedCell + '\n' +
+      (isGridProfile(midiProfileId)
+        ? 'сетка ' + currentSize + 'x' + currentSize + ': ' + fmt(map.grids[currentSize] || []) + '\n'
+        : 'сверху вниз: ' + fmt(map.rows) + '\nслева направо: ' + fmt(map.cells) + '\n') +
+      'жест пера: ' + (activePenGesture ? 'идёт (id ' + activePenGesture.pointerId + ')' : 'нет') +
+      ' | последнее касание: ' + (lastHandledGamePointer ? lastHandledGamePointer.pointerType + ' id ' + lastHandledGamePointer.pointerId : 'нет');
+  }
+
+  function renderDbg() {
+    dbgDirty = false;
+    if (!dbgOpen) return;
+    dbgStateEl.textContent = dbgStateText();
+    dbgBody.innerHTML = '';
+    dbgLines.forEach(l => {
+      const row = document.createElement('div');
+      row.className = 'k-' + l.kind;
+      row.textContent = l.t + '  ' + l.text + (l.count > 1 ? '  ×' + l.count : '');
+      dbgBody.appendChild(row);
+    });
+  }
+
+  function toggleDbg(force) {
+    dbgOpen = force === undefined ? !dbgOpen : force;
+    dbgWin.classList.toggle('show', dbgOpen);
+    if (dbgOpen) renderDbg();
+  }
+  document.getElementById('dbg-close').addEventListener('click', () => toggleDbg(false));
+  document.getElementById('dbg-clear').addEventListener('click', () => { dbgLines.length = 0; renderDbg(); });
+  document.getElementById('dbg-copy').addEventListener('click', () => {
+    const text = dbgStateText() + '\n\n' + dbgLines.slice().reverse().map(l =>
+      l.t + '  ' + l.text + (l.count > 1 ? '  x' + l.count : '')).join('\n');
+    const fallback = () => {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(fallback);
+    else fallback();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'F9') { e.preventDefault(); toggleDbg(); }
+  });
+  setInterval(() => { if (dbgOpen) renderDbg(); }, 500);   // состояние в шапке обновляется само
+
+  function dbgMidiRaw(command, ch, a, b) {
+    if (command === 0x90) dbg('midi', 'нота ' + (b > 0 ? 'нажата' : 'отпущена') + ' канал ' + ch + ' №' + a + ' velocity ' + b);
+    else if (command === 0xb0) dbg('midi', 'CC канал ' + ch + ' №' + a + ' = ' + b, 'cc' + ch + ':' + a);
+    else if (command === 0xe0) dbg('midi', 'Pitch Bend канал ' + ch + ' = ' + b + ' (старшие 7 бит; центр = 64)', 'pb' + ch);
+  }
 
   function onMidiMessage(e) {
     const data = e.data;
@@ -1870,50 +2498,171 @@
     const command = data[0] & 0xf0;
     const note = data[1];
     const velocity = data[2];
-    // 0x90 — note on; velocity 0 означает note off, его пропускаем
-    if (command !== 0x90 || velocity === 0) return;
+    const isCc = command === 0xb0;
+    const isPb = command === 0xe0;   // Pitch Bend: data[2] — старшие 7 бит, центр = 64
+    if (command !== 0x90 && !isCc && !isPb) return;
+    const ch = (data[0] & 0x0f) + 1;
+    dbgMidiRaw(command, ch, note, velocity);
 
-    // Режим "назначить": нота уходит в настройку начала, а не в игру.
-    if (midiLearnTarget) {
-      const target = midiLearnTarget;
-      const btn = target === 'rows' ? midiRowLearnBtn : midiCellLearnBtn;
-      const select = target === 'rows' ? midiRowStartSelect : midiCellStartSelect;
-      if (applyMidiStart(target, note)) {
-        setMidiLearnTarget(null);
+    // Назначение кнопки: значение 0 (отпускание) не принимаем
+    if (midiMapLearn) {
+      if (isPb) {
+        // колесо возвращается через середину — малые отклонения не берём
+        if (Math.abs(velocity - 64) < 8) { dbg('slot', '→ идёт назначение: малое отклонение Pitch Bend не берём'); return; }
+        const key = 'p' + ch;
+        const now = performance.now();
+        const stream = key === midiLearnCcKey && now - midiLearnCcTime < 500;
+        midiLearnCcTime = now;
+        if (stream) return;
+        midiLearnCcKey = key;
+        assignMidiCode(makeRangeCode('p', ch, 0, 0, 127));   // диапазон меняется полями "от – до"
+        return;
+      }
+      if (velocity === 0) return;
+      if (isCc) {
+        // Колесо и ползунок шлют поток значений: пока идёт один непрерывный поток
+        // одного CC (пауза меньше полусекунды), на соседний слот не переходим.
+        const key = ch + ':' + note;
+        const now = performance.now();
+        const stream = key === midiLearnCcKey && now - midiLearnCcTime < 500;
+        midiLearnCcTime = now;
+        if (stream) return;
+        midiLearnCcKey = key;
+        assignMidiCode(makeRangeCode('c', ch, note, 0, 127));
       } else {
-        flashMidiInvalid(select);
-        flashMidiInvalid(btn);   // нота не подходит — ждём другую, режим не выключаем
+        midiLearnCcKey = null;
+        assignMidiCode(makeRangeCode('n', ch, note, 0, 127));
       }
       return;
     }
 
-    handleMidiNote(note);
+    if (isPb) settleMidiRange('p', ch, 0, velocity);
+    else if (isCc) settleMidiRange('c', ch, note, velocity);
+    else if (velocity > 0) handleMidiNote(ch, note, velocity);
   }
 
-  function handleMidiNote(note) {
-    if (!inGame || finished) return;
-    if (memorizePhase) return; // во время фазы запоминания клики по клеткам не нужны
-    if (currentSize < 2 || currentSize > midiMaxSize(midiChromatic)) return;
+  let midiLearnCcKey = null;   // последний CC, назначенный в слот
+  let midiLearnCcTime = 0;
+  let midiCcActive = {};       // для каждого CC — слот, в диапазоне которого он сейчас
 
-    const row = midiRowNotes[note];
+  // Нота: выбор срабатывает при каждом нажатии
+  function handleMidiNote(ch, num, velocity) {
+    const found = findMidiSlot('n', ch, num, velocity);
+    if (!found) { dbg('slot', '→ нота ' + num + ' velocity ' + velocity + ': подходящего слота нет'); return; }
+    dbg('slot', '→ нота попала в ' + midiSlotName(found));
+    dispatchMidiFound(found);
+  }
+
+  // Ищет квадрат, у которого тот же сигнал и значение попадает в диапазон "от – до".
+  // Диапазон 0–127 у CC и Pitch Bend считается "любое нажатие": значение 0 в нём —
+  // это отпускание кнопки, оно не выбирает ничего (иначе повторное нажатие не сработает).
+  function findMidiSlot(type, ch, num, value) {
+    const map = midiMaps[midiProfileId];
+    const groups = isGridProfile(midiProfileId) ? ['grid'] : ['rows', 'cells'];
+    for (const group of groups) {
+      const list = midiList(map, group, currentSize);
+      if (!list) continue;   // размер таблицы вне 2–10
+      for (let i = 0; i < list.length; i++) {
+        const code = list[i];
+        if (!code || code[0] !== type) continue;
+        const c = parseMidiCode(code);
+        if (c.ch !== ch || c.num !== num || value < c.min || value > c.max) continue;
+        if (type !== 'n' && value === 0 && c.min === 0 && c.max === 127) continue;
+        return { group, n: i + 1 };
+      }
+    }
+    return null;
+  }
+
+  // CC и Pitch Bend: выбор срабатывает, когда значение входит в диапазон квадрата.
+  // Пока значение остаётся в том же диапазоне, повторов нет.
+  function midiSlotName(found) {
+    return MIDI_GROUP_NAMES[found.group] + ' ' + found.n;
+  }
+
+  // CC и Pitch Bend приходят потоком, пока колесо/ручка движется. Ждём, пока поток остановится
+  // (пауза MIDI_SETTLE_MS без новых значений), и засчитываем только последнее значение.
+  const MIDI_SETTLE_MS = 50;      // <-- пауза в миллисекундах: сколько ждать остановки колеса
+  const midiSettleTimers = {};
+  const midiSettleFirst = {};
+  function settleMidiRange(type, ch, num, value) {
+    const key = type + ':' + ch + ':' + num;
+    if (!(key in midiSettleTimers)) midiSettleFirst[key] = value;   // с какого значения начали движение
+    clearTimeout(midiSettleTimers[key]);
+    midiSettleTimers[key] = setTimeout(() => {
+      delete midiSettleTimers[key];
+      dbg('slot', '→ колесо остановилось: было ' + midiSettleFirst[key] + ', стало ' + value);
+      handleMidiRange(type, ch, num, value);
+    }, MIDI_SETTLE_MS);
+  }
+
+  function handleMidiRange(type, ch, num, value) {
+    const found = findMidiSlot(type, ch, num, value);
+    // Каждое пришедшее значение проверяется заново: в каком оно диапазоне, тот слот и выбирается
+    if (!found) { dbg('slot', '→ значение ' + value + ' не попало ни в один диапазон — ничего не выбрано'); return; }
+    dbg('slot', '→ значение ' + value + ' → ' + midiSlotName(found));
+    dispatchMidiFound(found);
+  }
+
+  // Найденный слот: линейка / ячейка или (в профилях 3 и 4) кнопка сетки
+  function dispatchMidiFound(found) {
+    if (found.group === 'grid') handleMidiGridSlot(found.n);
+    else handleMidiSlot(found.group === 'rows' ? found.n : 0, found.group === 'cells' ? found.n : 0);
+  }
+
+  // Сетка: кнопка n сразу кликает ячейку на своём месте (слева направо, сверху вниз)
+  function handleMidiGridSlot(n) {
+    if (!inGame) { dbg('game', '→ игнор: уровень не открыт'); return; }
+    if (finished) { dbg('game', '→ игнор: таблица уже пройдена'); return; }
+    if (memorizePhase) { dbg('game', '→ игнор: идёт фаза запоминания'); return; }
+    const row = Math.floor((n - 1) / currentSize) + 1;
+    const col = (n - 1) % currentSize + 1;
+    dbg('game', '→ КЛИК (сетка ' + currentSize + 'x' + currentSize + '): строка ' + row + ', столбец ' + col);
+    clickCellByRowCol(row, col);
+  }
+
+  // Таблица n работает, только если назначены линейки и ячейки 1..n
+  function handleMidiSlot(row, cell) {
+    if (!inGame) { dbg('game', '→ игнор: уровень не открыт'); return; }
+    if (finished) { dbg('game', '→ игнор: таблица уже пройдена'); return; }
+    if (memorizePhase) { dbg('game', '→ игнор: идёт фаза запоминания'); return; }
+    const map = midiMaps[midiProfileId];
+    const ready = list => list.slice(0, currentSize).filter(Boolean).length === currentSize;
+    if (currentSize < 2 || currentSize > MIDI_MAP_SIZE || !ready(map.rows) || !ready(map.cells)) {
+      dbg('game', '→ игнор: для таблицы ' + currentSize + 'x' + currentSize + ' должны быть назначены кнопки 1–' + currentSize +
+        ' в обоих блоках (сверху вниз: ' + map.rows.slice(0, currentSize).filter(Boolean).length + ' из ' + currentSize +
+        ', слева направо: ' + map.cells.slice(0, currentSize).filter(Boolean).length + ' из ' + currentSize + ')');
+      return;
+    }
+    selectMidi(row, cell);
+  }
+
+  // Общая логика выбора для обоих режимов (0 / undefined — не та группа)
+  function selectMidi(row, cell) {
     if (row) {
       if (row <= currentSize) {
         midiSelectedRow = row;   // последняя нажатая линейка побеждает
         midiSelectedCell = 0;    // порядок строгий: сначала линейка, потом ячейка
+        dbg('game', '→ выбрана линейка (сверху вниз) ' + row);
+      } else {
+        dbg('game', '→ линейка ' + row + ' больше размера таблицы ' + currentSize + ' — игнор');
       }
       return;
     }
 
-    const cell = midiCellNotes[note];
     if (cell) {
       if (cell <= currentSize) midiSelectedCell = cell; // последняя нажатая ячейка побеждает
+      else dbg('game', '→ ячейка ' + cell + ' больше размера таблицы ' + currentSize + ' — игнор');
     } else {
       return;
     }
 
     if (midiSelectedRow && midiSelectedCell) {
+      dbg('game', '→ КЛИК: линейка ' + midiSelectedRow + ', ячейка ' + midiSelectedCell);
       clickCellByRowCol(midiSelectedRow, midiSelectedCell);
       midiSelectedCell = 0;   // линейка остаётся выбранной — дальше хватит одной ноты ячейки
+    } else if (midiSelectedCell) {
+      dbg('game', '→ ячейка ' + midiSelectedCell + ' запомнена, но линейка не выбрана — жду линейку (она сбросит ячейку!)');
     }
   }
 
@@ -2171,6 +2920,7 @@
   }
 
   function startGame(n) {
+    exitMidiMenu(false);             // вход в таблицу из меню профилей — без сохранения
     clearImprovement();              // вход в таблицу убирает показ улучшения
     recordOnEntry = loadBest(n);     // с этим значением сравним при выходе в меню
     currentSize = n;
@@ -2336,7 +3086,7 @@
   }
 
   document.addEventListener('pointerdown', (e) => {
-    if ((e.pointerType !== 'mouse' && e.pointerType !== 'pen') || e.button !== 0 || !e.isPrimary) return;
+    if ((e.pointerType !== 'mouse' && e.pointerType !== 'pen') || e.button !== 0 || (!e.isPrimary && e.pointerType !== 'pen')) return;
     if (!inGame || !gameScreen.contains(e.target)) return;
     // После завершения раунда разрешаем только жесты пера на экране результата.
     // Мышиные нажатия и обычные действия по скрытым клеткам остаются отключены.
@@ -3235,8 +3985,78 @@
 
   // ---------- колесо мыши: навигация ----------
   document.addEventListener('wheel', (e) => {
+    // меню миди: прокрутка вверх — назад (если окно кнопок само не прокручено)
+    if (!inGame && e.deltaY < 0) midiBack();
     handleGameWheelNavigation(e.deltaY);
   }, { passive: true });
+
+  // меню миди: жест пером вверх — назад (порог тот же, что на уровне)
+  let midiPenGesture = null;
+  let midiPenBackTime = -Infinity;
+  document.addEventListener('pointerdown', (e) => {
+    midiPenGesture = (midiDraft && !inGame && e.pointerType === 'pen')
+      ? { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY } : null;
+  }, true);
+  document.addEventListener('pointermove', (e) => {
+    const g = midiPenGesture;
+    if (!g || e.pointerId !== g.pointerId) return;
+    const deltaY = e.clientY - g.startY;
+    const distance = Math.hypot(e.clientX - g.startX, deltaY);
+    if (distance < window.innerHeight * PEN_GESTURE_MIN_HEIGHT_FRACTION) return;
+    if (-deltaY < distance * PEN_GESTURE_MIN_VERTICAL_RATIO) return;
+    midiPenGesture = null;
+    midiPenBackTime = performance.now();
+    midiBack();
+  }, true);
+  document.addEventListener('pointerup', () => { midiPenGesture = null; }, true);
+  // click в конце жеста не должен нажать кнопку под пером
+  window.addEventListener('click', (e) => {
+    if (e.detail > 0 && performance.now() - midiPenBackTime < 400) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, true);
+
+  // ---------- ОТЛАДКА пера и фокуса окна + защита после Alt+Tab ----------
+  // Журнал пишется после основных обработчиков пера, поэтому показывает состояние уже после них.
+  ['pointerdown', 'pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => {
+    document.addEventListener(type, (e) => {
+      if (e.pointerType !== 'pen' && type !== 'pointerdown') return;
+      const tg = e.target && e.target.id ? '#' + e.target.id : (e.target && e.target.className ? '.' + String(e.target.className).split(' ')[0] : (e.target && e.target.tagName));
+      dbg('pen', type + ' [' + e.pointerType + '] id ' + e.pointerId + ' кнопка ' + e.button + ' primary ' + e.isPrimary + ' цель ' + tg +
+        ' | жест: ' + (activePenGesture ? 'идёт' : 'нет') + ' | в игре: ' + inGame);
+    }, true);
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'pen' || !activePenGesture) return;
+    const dy = Math.round(e.clientY - activePenGesture.startY);
+    const dist = Math.round(Math.hypot(e.clientX - activePenGesture.startX, e.clientY - activePenGesture.startY));
+    dbg('pen', 'pointermove [pen] dy ' + dy + ', путь ' + dist + ' из ' + Math.round(window.innerHeight * PEN_GESTURE_MIN_HEIGHT_FRACTION) +
+      ' | сработал: ' + activePenGesture.triggered, 'pm' + e.pointerId);
+  }, true);
+  ['keydown', 'keyup'].forEach(type => {
+    document.addEventListener(type, (e) => {
+      if (e.key === 'Alt' || e.key === 'Tab' || e.key === 'Meta' || e.key === 'Control') {
+        dbg('win', type + ' ' + e.key + ' (alt=' + e.altKey + ')');
+      }
+    }, true);
+  });
+
+  // После Alt+Tab браузер может не прислать pointerup/keyup: сбрасываем незавершённые жесты,
+  // чтобы старое состояние не мешало следующему касанию пера.
+  function resetPointerStateAfterFocusChange(why) {
+    if (activePenGesture) {
+      try { gameScreen.releasePointerCapture(activePenGesture.pointerId); } catch (_) {}
+    }
+    const had = !!activePenGesture || !!lastHandledGamePointer || !!midiPenGesture;
+    activePenGesture = null;
+    lastHandledGamePointer = null;
+    midiPenGesture = null;
+    dbg('win', why + (had ? ' — незавершённое состояние пера сброшено' : ''));
+  }
+  window.addEventListener('blur', () => resetPointerStateAfterFocusChange('окно потеряло фокус'));
+  window.addEventListener('focus', () => resetPointerStateAfterFocusChange('окно получило фокус'));
+  document.addEventListener('visibilitychange', () => resetPointerStateAfterFocusChange('вкладка ' + document.visibilityState));
 
   // ---------- мобильная версия: определение устройства + свайпы ----------
   // isMobileDevice — true ТОЛЬКО на реальном телефоне/планшете (по строке
@@ -3266,19 +4086,23 @@
   let touchStartY = 0;
 
   document.addEventListener('touchstart', (e) => {
-    if (!document.body.classList.contains('is-mobile') || !inGame) return;
+    if (!document.body.classList.contains('is-mobile') || !(inGame || midiDraft)) return;
     if (e.touches.length !== 1) return;
     touchStartX = e.touches[0].clientX;
     touchStartY = e.touches[0].clientY;
   }, { passive: true });
 
   document.addEventListener('touchend', (e) => {
-    if (!document.body.classList.contains('is-mobile') || !inGame) return;
+    if (!document.body.classList.contains('is-mobile') || !(inGame || midiDraft)) return;
     const touch = e.changedTouches[0];
     if (!touch) return;
     const dx = touch.clientX - touchStartX;
     const dy = touch.clientY - touchStartY;
     if (Math.abs(dx) > SWIPE_MAX_OFF_AXIS) return; // слишком наискось — не свайп
+    if (!inGame) {
+      if (dy < -SWIPE_MIN_DISTANCE) midiBack();
+      return;
+    }
     if (dy > SWIPE_MIN_DISTANCE) {
       buildGrid(currentSize); // свайп вниз — обновить (рестарт) таблицу
     } else if (dy < -SWIPE_MIN_DISTANCE) {
