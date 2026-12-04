@@ -440,6 +440,7 @@
 
   /* выбор нот: стоит по центру на месте плиток размеров */
   #midi-map-panel {
+    transform: translateX(var(--menu-shift-x, 0px));   /* тот же сдвиг, что у плиток меню */
     display: none;
     flex-direction: column;
     align-items: center;
@@ -719,6 +720,7 @@
      3 6 9
      4 7 10 */
   .menu-grid {
+    transform: translateX(var(--menu-shift-x, 0px));   /* сдвиг, чтобы вся композиция меню стояла по центру экрана (считается в JS) */
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     grid-template-rows: repeat(3, 1fr);
@@ -4005,6 +4007,50 @@
   }, { passive: true });
 
   showMenu();
+
+  // ---------- меню по центру экрана ----------
+  // Колонка слева (уровни, тема, миди) и плитки 2x2…10x10 вместе ставятся по центру экрана,
+  // при любом разрешении: колонка не выезжает за левый край.
+  const MENU_COLUMN_GAP = 16;        // <-- расстояние между колонкой слева и плитками меню (px)
+  const MIDI_MENU_COLUMN_GAP = 60;   // <-- то же в меню профилей миди: между профилями и блоком выбора нот
+  const MENU_CENTER_MAX_WIDTH = 1920;   // <-- по центру меню ставится при ширине окна до этого значения включительно; шире — расположение как раньше
+  function centerMenuLayout() {
+    if (document.body.classList.contains('is-mobile')) return;
+    const panelEl = document.querySelector('.level-panel');
+    if (document.body.classList.contains('midi-menu')) {
+      // меню профилей (при любой ширине): блок выбора нот всегда по центру экрана, профили сбоку от него
+      document.documentElement.style.removeProperty('--menu-shift-x');
+      const mapEl = document.querySelector('#midi-map-panel');
+      if (panelEl && mapEl && mapEl.offsetWidth) {
+        const vw = document.documentElement.clientWidth;
+        const panelRight = (vw - mapEl.offsetWidth) / 2 - MIDI_MENU_COLUMN_GAP;
+        panelEl.style.setProperty('--level-panel-offset-x', Math.round(panelRight - panelEl.offsetWidth / 2 - vw / 2) + 'px');
+      }
+      return;
+    }
+    if (window.innerWidth > MENU_CENTER_MAX_WIDTH) {   // 1921 и шире: прежнее расположение (колонка на -770px от центра, плитки по центру)
+      if (panelEl) panelEl.style.removeProperty('--level-panel-offset-x');
+      document.documentElement.style.removeProperty('--menu-shift-x');
+      return;
+    }
+    const panel = document.querySelector('.level-panel');
+    const grid = document.querySelector('.menu-grid');
+    if (!panel || !grid || !grid.offsetWidth) return;
+    const gap = MENU_COLUMN_GAP;
+    const vw = document.documentElement.clientWidth;
+    const panelW = panel.offsetWidth;
+    const gridW = grid.offsetWidth;
+    const x0 = Math.max(0, (vw - (panelW + gap + gridW)) / 2);       // левый край композиции
+    const panelCenter = x0 + panelW / 2;
+    const gridCenter = x0 + panelW + gap + gridW / 2;
+    panel.style.setProperty('--level-panel-offset-x', Math.round(panelCenter - vw / 2) + 'px');
+    document.documentElement.style.setProperty('--menu-shift-x', Math.round(gridCenter - vw / 2) + 'px');
+  }
+  window.addEventListener('resize', centerMenuLayout);
+  window.addEventListener('load', centerMenuLayout);
+  new MutationObserver(centerMenuLayout).observe(document.body, { attributes: true, attributeFilter: ['class'] });   // вход/выход из меню профилей
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(centerMenuLayout);
+  centerMenuLayout();
 </script>
 
 </body>
